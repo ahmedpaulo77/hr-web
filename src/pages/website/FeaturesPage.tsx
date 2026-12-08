@@ -6,18 +6,18 @@ import {
 } from '@phosphor-icons/react'
 
 const allFeatures = [
-  { icon: FileText,       color: 'violet', title: 'إدارة الطلبات',          desc: '14+ نوع طلب جاهز قابل للتخصيص. الموظف يقدم، المدير يوافق، أنت تتابع.' },
+  { icon: FileText,       color: 'violet', title: 'إدارة الطلبات',          desc: '31 نوع طلب جاهز قابل للتخصيص. الموظف يقدم، المدير يوافق، أنت تتابع.' },
   { icon: CheckCircle,    color: 'emerald', title: 'سير عمل الموافقات',       desc: 'حدد مراحل الموافقة وأصحاب الصلاحية لكل نوع طلب بشكل مرن.' },
-  { icon: Gear,           color: 'amber',   title: 'Form Builder مرئي',       desc: 'أضف أو عدّل أو احذف حقول أي طلب بالسحب والإفلات من الداشبورد.' },
-  { icon: ChartLine,      color: 'cyan',    title: 'تقارير وتحليلات',         desc: 'تقارير احترافية بالرسوم البيانية مع إمكانية التصدير.' },
-  { icon: Bell,           color: 'violet',  title: 'إشعارات لحظية',           desc: 'إشعارات فورية بالبريد والجوال عند كل حدث مهم.' },
-  { icon: DeviceMobile,   color: 'emerald', title: 'تطبيق جوال',              desc: 'واجهة متجاوبة تعمل على كل الأجهزة بكفاءة عالية.' },
+  { icon: Gear,           color: 'amber',   title: 'Form Builder مرئي',       desc: 'أضف أو عدّل أو احذف حقول أي طلب من لوحة الإدارة دون كتابة كود.' },
+  { icon: ChartLine,      color: 'cyan',    title: 'تقارير وتحليلات',         desc: 'تقارير إحصائية مع إمكانية التصدير إلى CSV من المتصفح.' },
+  { icon: Bell,           color: 'violet',  title: 'إشعارات داخل النظام',      desc: 'تنبيهات تُظهر الطلبات التي تحتاج إجراءً منك عند الدخول.' },
+  { icon: DeviceMobile,   color: 'emerald', title: 'متوافق مع الجوال',         desc: 'واجهة متجاوبة تعمل على الحاسب والجوال بكفاءة عالية.' },
   { icon: ShieldCheck,    color: 'amber',   title: 'أمان متقدم',              desc: 'تشفير SSL، صلاحيات دقيقة، وسجل كامل لكل الإجراءات.' },
   { icon: Users,          color: 'cyan',    title: 'إدارة الموظفين',           desc: 'ملفات موظفين شاملة مع الهيكل التنظيمي والأدوار.' },
-  { icon: ArrowsClockwise,color: 'violet',  title: 'تكاملات خارجية',          desc: 'تكامل مع أنظمة الرواتب والحضور والبصمة وأكثر.' },
-  { icon: Clock,          color: 'emerald', title: 'تتبع الحضور',              desc: 'ربط مباشر مع أجهزة البصمة ونظام الدوام.' },
+  { icon: ArrowsClockwise,color: 'violet',  title: 'عربي بالكامل',             desc: 'واجهة RTL وأرقام وتواريخ مناسبة لفرق العمل العربية.' },
+  { icon: Clock,          color: 'emerald', title: 'متابعة الحضور',            desc: 'سجلات الحضور والانصراف وحالات النقص من لوحة الموظف والموارد البشرية.' },
   { icon: Lock,           color: 'amber',   title: 'تعدد الشركات',            desc: 'خدمة كل شركة ببياناتها المعزولة وإعداداتها المستقلة.' },
-  { icon: Database,       color: 'cyan',    title: 'نسخ احتياطي تلقائي',      desc: 'نسخ احتياطي يومي تلقائي مع استعادة فورية للبيانات.' },
+  { icon: Database,       color: 'cyan',    title: 'قاعدة بيانات مُدارة',      desc: 'بيانات الشركة محفوظة في PostgreSQL مُدار مع إمكانية النسخ والاستعادة.' },
 ]
 
 const colorMap: Record<string, { bg: string; border: string; icon: string }> = {

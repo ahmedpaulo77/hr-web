@@ -89,7 +89,7 @@ export default function AuthLayout() {
               background: '#34d399', display: 'inline-block',
             }} />
             <span className="auth-brand-badge-text" style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent-2)', fontFamily: 'Cairo, sans-serif' }}>
-              +500 شركة تثق بنا الآن
+              منصة عربية لإدارة الموارد البشرية
             </span>
           </div>
 
@@ -114,8 +114,8 @@ export default function AuthLayout() {
 
           <div className="auth-brand-features" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
             {[
-              '14+ نوع طلب جاهز للاستخدام',
-              'Form Builder بالسحب والإفلات',
+              '31 نوع طلب جاهز للاستخدام',
+              'Form Builder مرن للحقول',
               'موافقات متعددة المراحل',
               'تقارير وتحليلات متقدمة',
             ].map(f => (
@@ -138,9 +138,9 @@ export default function AuthLayout() {
           direction: 'rtl',
         }}>
           {[
-            { n: '4.9', l: 'تقييم العملاء', star: true },
-            { n: '99.9%', l: 'وقت التشغيل', star: false },
-            { n: '24/7', l: 'دعم فني', star: false },
+            { n: '3',   l: 'لوحات حسب الدور', star: false },
+            { n: '31',  l: 'نوع طلب جاهز',    star: false },
+            { n: '100%', l: 'واجهة عربية',    star: false },
           ].map(s => (
             <div key={s.l}>
               <p style={{ fontSize: 20, fontWeight: 900, color: 'var(--ink)', fontFamily: 'Cairo, sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>

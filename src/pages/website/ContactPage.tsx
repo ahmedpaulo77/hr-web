@@ -1,12 +1,19 @@
 import { useState } from 'react'
 import { EnvelopeSimple, Phone, MapPin, PaperPlaneTilt, CheckCircle } from '@phosphor-icons/react'
 
+const CONTACT_EMAIL = 'hello@hrportal.sa'
+
 export default function ContactPage() {
   const [sent, setSent] = useState(false)
   const [form, setForm] = useState({ name: '', email: '', company: '', message: '' })
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    const subject = encodeURIComponent(`طلب تواصل من ${form.name}${form.company ? ` — ${form.company}` : ''}`)
+    const body = encodeURIComponent(
+      `الاسم: ${form.name}\nالبريد: ${form.email}\nالشركة: ${form.company || '—'}\n\n${form.message}`,
+    )
+    window.location.href = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`
     setSent(true)
   }
 
@@ -30,7 +37,7 @@ export default function ContactPage() {
           {/* Info */}
           <div className="flex h-full flex-col gap-5">
             {[
-              { icon: EnvelopeSimple, label: 'البريد الإلكتروني', value: 'hello@hrportal.sa', color: 'violet' },
+              { icon: EnvelopeSimple, label: 'البريد الإلكتروني', value: CONTACT_EMAIL, color: 'violet' },
               { icon: Phone,         label: 'الهاتف',              value: '+966 50 000 0000',  color: 'emerald' },
               { icon: MapPin,        label: 'الموقع',              value: 'الرياض، المملكة العربية السعودية', color: 'amber' },
             ].map(item => (
@@ -75,9 +82,10 @@ export default function ContactPage() {
                 <div className="w-20 h-20 rounded-full bg-emerald-500/15 border border-emerald-500/20 flex items-center justify-center mx-auto mb-5">
                   <CheckCircle size={40} weight="duotone" className="text-emerald-400" />
                 </div>
-                <h3 className="text-2xl font-black text-white mb-2">تم الإرسال!</h3>
+                <h3 className="text-2xl font-black text-white mb-2">رسالتك جاهزة للإرسال</h3>
                 <p className="text-white/45 text-sm max-w-sm">
-                  شكراً لتواصلك معنا. سيرد عليك فريقنا خلال ساعات عمل.
+                  فتحنا تطبيق البريد لديك برسالة معبّأة إلى {CONTACT_EMAIL}. أرسلها من هناك وسنرد خلال ساعات العمل.
+                  إذا لم يفتح تطبيق البريد، راسلنا مباشرة على نفس العنوان.
                 </p>
               </div>
             ) : (
@@ -111,7 +119,7 @@ export default function ContactPage() {
                   <input
                     value={form.company}
                     onChange={e => setForm(f => ({ ...f, company: e.target.value }))}
-                    placeholder="شركة النخبة"
+                    placeholder="اسم شركتك"
                     className="input"
                   />
                 </div>

@@ -59,7 +59,7 @@ function Hero() {
           style={{ animationDelay:'0.26s' }}>
           <Link to="/login" className="btn-primary"
             style={{ fontSize:'15px', padding:'13px 28px', boxShadow:'0 6px 28px rgba(109,40,217,0.5)' }}>
-            جرّب مجاناً الآن
+            جرّب النسخة التجريبية
             <ArrowLeft size={17} weight="bold" />
           </Link>
           <Link to="/features" className="btn-outline"
@@ -73,10 +73,9 @@ function Hero() {
         <div className="animate-fade-up" style={{ animationDelay:'0.34s', marginTop:'56px' }}>
           <div className="flex flex-wrap items-center justify-center gap-8 md:gap-12">
             {[
-              { n:'+500',  l:'شركة تثق بنا',  star:false },
-              { n:'+50K',  l:'موظف نشط',      star:false },
-              { n:'99.9%', l:'وقت تشغيل',     star:false },
-              { n:'4.9',   l:'تقييم العملاء', star:true  },
+              { n:'31',   l:'نوع طلب جاهز',      star:false },
+              { n:'3',    l:'لوحات حسب الدور',   star:false },
+              { n:'100%', l:'واجهة عربية RTL',   star:false },
             ].map(s => (
               <div key={s.l} className="text-center">
                 <p style={{ fontSize:'1.6rem', fontWeight:900, color:'var(--ink)', lineHeight:1, display:'flex', alignItems:'center', justifyContent:'center', gap:5 }}>
@@ -98,7 +97,7 @@ const features = [
   {
     icon: FileText, color: 'violet',
     title: 'طلبات ذكية',
-    desc: '14+ نوع طلب جاهز (سلفة، إجازة، شهادة خبرة...) مع تتبع كامل لحالة كل طلب لحظةً بلحظة.',
+    desc: '31 نوع طلب جاهز (سلفة، إجازة، شهادة خبرة...) مع تتبع كامل لحالة كل طلب لحظةً بلحظة.',
     items: ['تثبيت راتب', 'تعريف الراتب', 'إنهاء الخدمة', 'العلاقات الحكومية'],
   },
   {
@@ -189,7 +188,7 @@ function Features() {
 /* ─── How It Works ─── */
 function HowItWorks() {
   const steps = [
-    { n:'01', title:'سجّل شركتك',   desc:'أنشئ حساباً وأضف موظفيك في دقائق معدودة.' },
+    { n:'01', title:'تواصل معنا',   desc:'ننشئ مساحة شركتك المستقلة ونضبط أول حساب موارد بشرية.' },
     { n:'02', title:'خصّص النظام',  desc:'عدّل الطلبات والحقول والمسميات حسب طبيعة شركتك.' },
     { n:'03', title:'قدّم الطلبات', desc:'الموظفون يقدمون طلباتهم من أي جهاز بسهولة.' },
     { n:'04', title:'وافق وتابع',   desc:'المديرون يوافقون وأنت تراقب كل شيء من التقارير.' },
@@ -225,55 +224,46 @@ function HowItWorks() {
   )
 }
 
-/* ─── Testimonials ─── */
-const testimonials = [
+/* ─── Platform highlights ─── */
+const highlights = [
   {
-    name:'أحمد الشمري',  role:'مدير الموارد البشرية', company:'شركة التقنية الرائدة',
-    avatar:'أ', color:'from-violet-500 to-purple-700',
-    text:'وفّر علينا HR Portal أكثر من 80% من الوقت الذي كنا نقضيه في معالجة طلبات الموظفين يدوياً.',
-    stars:5,
+    title:'طلبات بلا ورق', avatar:'١', color:'from-violet-500 to-purple-700',
+    text:'من التقديم إلى الاعتماد النهائي، كل خطوة محفوظة بسجل واضح: من قدّم، ومتى، ولماذا.',
   },
   {
-    name:'سارة القحطاني', role:'CEO', company:'مجموعة النخبة التجارية',
-    avatar:'س', color:'from-emerald-500 to-teal-600',
-    text:'أخيراً نظام عربي يفهم احتياجاتنا! ميزة تخصيص الحقول والمسميات من الداشبورد غيّرت طريقة عملنا.',
-    stars:5,
+    title:'صلاحيات حسب الدور', avatar:'٢', color:'from-emerald-500 to-teal-600',
+    text:'الموظف يرى طلباته وبياناته فقط، والمدير يرى فريقه، والموارد البشرية تدير الشركة كاملة.',
   },
   {
-    name:'محمد الغامدي',  role:'مدير تقنية المعلومات', company:'شركة البناء المتقدم',
-    avatar:'م', color:'from-amber-500 to-orange-600',
-    text:'التكامل كان سلساً جداً والدعم الفني ممتاز. فريقنا يقدم ويتابع الطلبات من الجوال.',
-    stars:5,
+    title:'عربي RTL بالكامل', avatar:'٣', color:'from-amber-500 to-orange-600',
+    text:'واجهة عربية متجاوبة تعمل على الحاسب والجوال دون إعداد إضافي، من اليمين إلى اليسار.',
   },
 ]
 
-function Testimonials() {
+function Highlights() {
   return (
     <section style={{ padding:'96px 24px' }}>
       <div style={{ maxWidth:'1100px', margin:'0 auto' }}>
         <div style={{ textAlign:'center', marginBottom:'60px' }}>
           <span style={{ fontSize:'11px', fontWeight:800, color:'var(--accent-2)', textTransform:'uppercase', letterSpacing:'3px' }}>
-            آراء العملاء
+            قدرات المنصة
           </span>
           <h2 className="font-black text-white" style={{ fontSize:'clamp(2rem,4vw,3rem)', marginTop:'12px', lineHeight:1.2 }}>
-            ماذا يقول <span className="text-gradient">عملاؤنا</span>
+            ماذا تجد داخل <span className="text-gradient">HR Portal</span>؟
           </h2>
         </div>
 
         <div className="stagger" style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(300px,1fr))', gap:'20px' }}>
-          {testimonials.map(t => (
-            <div key={t.name} className="glass-card animate-fade-up"
+          {highlights.map(t => (
+            <div key={t.title} className="glass-card animate-fade-up"
               style={{ padding:'28px', border:'1px solid rgba(139,92,246,0.14)',
                 transition:'transform 0.25s', cursor:'default' }}
               onMouseEnter={e => (e.currentTarget as HTMLDivElement).style.transform='translateY(-4px)'}
               onMouseLeave={e => (e.currentTarget as HTMLDivElement).style.transform=''}>
               <Quotes size={28} weight="fill" style={{ color:'rgba(139,92,246,0.35)', marginBottom:16 }} />
               <p style={{ color:'rgba(var(--fg-rgb),0.58)', fontSize:'14px', lineHeight:1.8, marginBottom:20 }}>
-                "{t.text}"
+                {t.text}
               </p>
-              <div style={{ display:'flex', gap:3, marginBottom:20 }}>
-                {[...Array(t.stars)].map((_,i) => <Star key={i} size={14} weight="fill" color="#f59e0b" />)}
-              </div>
               <div style={{ display:'flex', alignItems:'center', gap:12, paddingTop:16, borderTop:'1px solid rgba(var(--ov-rgb),0.06)' }}>
                 <div className={`bg-gradient-to-br ${t.color}`}
                   style={{ width:40, height:40, borderRadius:12, display:'flex', alignItems:'center',
@@ -281,8 +271,8 @@ function Testimonials() {
                   {t.avatar}
                 </div>
                 <div>
-                  <p style={{ fontWeight:800, fontSize:'14px', color:'rgba(var(--fg-rgb),0.9)' }}>{t.name}</p>
-                  <p style={{ fontSize:'11px', color:'rgba(var(--fg-rgb),0.62)' }}>{t.role} · {t.company}</p>
+                  <p style={{ fontWeight:800, fontSize:'14px', color:'rgba(var(--fg-rgb),0.9)' }}>{t.title}</p>
+                  <p style={{ fontSize:'11px', color:'rgba(var(--fg-rgb),0.62)' }}>من قدرات المنصة</p>
                 </div>
               </div>
             </div>
@@ -321,13 +311,13 @@ function CTABanner() {
               جاهز لتحويل<br /><span className="text-gradient">إدارة HR؟</span>
             </h2>
             <p style={{ color:'rgba(var(--fg-rgb),0.72)', fontSize:'17px', marginBottom:36, maxWidth:460, margin:'0 auto 36px' }}>
-              انضم لأكثر من 500 شركة تستخدم HR Portal وجرّب الفرق بنفسك.
+              أنشئ مساحة شركتك، أضف موظفيك، وابدأ باستقبال الطلبات في نفس اليوم.
             </p>
 
             <div style={{ display:'flex', flexWrap:'wrap', gap:12, justifyContent:'center' }}>
               <Link to="/login" className="btn-primary"
                 style={{ fontSize:'15px', padding:'13px 28px', boxShadow:'0 6px 28px rgba(109,40,217,0.5)' }}>
-                ابدأ تجربتك المجانية
+                جرّب النسخة التجريبية
                 <ArrowLeft size={17} weight="bold" />
               </Link>
               <Link to="/contact" className="btn-outline"
@@ -349,7 +339,7 @@ export default function HomePage() {
       <Hero />
       <Features />
       <HowItWorks />
-      <Testimonials />
+      <Highlights />
       <CTABanner />
     </>
   )

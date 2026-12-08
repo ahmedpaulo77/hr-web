@@ -12,9 +12,10 @@ import { useEmployeesStore } from '@/store/employeesStore'
 import { useAvailableRequestTypes } from '@/store/requestTypesStore'
 import { useDependentsStore } from '@/store/dependentsStore'
 import { getDefaultLeaveBalance, useHrOperationsStore } from '@/store/hrOperationsStore'
-import { getEmployeeByEmail, seedEmployees } from '@/data/employees'
+import { getEmployeeByEmail } from '@/data/employees'
 import { formatDate, todayISO } from '@/lib/format'
 import { iconForType, iconForCategory } from '@/lib/requestIcons'
+import { uploadAttachment } from '@/lib/uploads'
 import EmployeeInfoCard from '@/components/ui/EmployeeInfoCard'
 import EmployeePicker from '@/components/ui/EmployeePicker'
 import FileUpload from '@/components/ui/FileUpload'
@@ -238,9 +239,7 @@ function RequestForm({
   const dependents = useDependentsStore(s => s.byEmployee[employee.id] ?? EMPTY_DEPENDENTS)
   const savedBalance = useHrOperationsStore(s => s.balances[employee.id])
   const leaveBalance = savedBalance ?? getDefaultLeaveBalance()
-  const monthlySalary = employee.monthlySalary ??
-    seedEmployees.find(item => item.id === employee.id)?.monthlySalary ??
-    0
+  const monthlySalary = employee.monthlySalary ?? 0
   const maxLoanAmount = Math.round(monthlySalary * 3)
   const availableLeaveDays = Math.max(
     0,
@@ -392,23 +391,35 @@ function RequestForm({
     }
 
     setLoading(true)
-    await new Promise(r => setTimeout(r, 700))
 
-    const request = addRequest({
-      typeId: type.id,
-      typeTitle: type.title,
-      approvalFlow: type.approvalFlow?.length ? type.approvalFlow : ['manager'],
-      employee,
-      submittedBy: {
-        name: user?.name ?? employee.name,
-        role: user?.role === 'manager' ? 'مدير' : user?.role === 'admin' ? 'موارد بشرية' : 'موظف',
-      },
-      values,
-      attachments,
-    })
+    try {
+      const uploaded = await Promise.all(
+        attachments.map(item => (item.file ? uploadAttachment(item.file) : Promise.resolve(item))),
+      )
 
-    setCreated(request)
-    setLoading(false)
+      const request = await addRequest({
+        typeId: type.id,
+        typeTitle: type.title,
+        approvalFlow: type.approvalFlow?.length ? type.approvalFlow : ['manager'],
+        employee,
+        submittedBy: {
+          name: user?.name ?? employee.name,
+          role: user?.role === 'manager' ? 'مدير' : user?.role === 'admin' ? 'موارد بشرية' : 'موظف',
+        },
+        values,
+        attachments: uploaded,
+      })
+
+      setCreated(request)
+    } catch (error) {
+      setErrors(prev => ({
+        ...prev,
+        __attachments:
+          (error as Error).message || 'تعذّر إرسال الطلب، تحقق من الاتصال وحاول مرة أخرى.',
+      }))
+    } finally {
+      setLoading(false)
+    }
   }
 
   if (created) {

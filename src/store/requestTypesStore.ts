@@ -1,136 +1,166 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { requestTypes as defaultTypes, setRequestTypes } from '@/data/requestTypes'
+import { setRequestTypes } from '@/data/requestTypes'
 import type { FormField, RequestType } from '@/data/requestTypes'
+import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 
 /* ════════════════════════════════════════
    REQUEST TYPES STORE
    ────────────────────────────────────────
-   The admin can customise everything from
-   the dashboard: add/remove whole request
-   types, edit their fields, and hide the
-   ones they don't use. `setRequestTypes`
-   keeps the module-level registry in
-   `data/requestTypes` in sync so the rest
-   of the app (forms, details, seeds) reads
-   the same catalogue.
-════════════════════════════════════════ */
+   The catalogue lives in the database now.
+   The admin dashboard mutates it through
+   the API and the store caches the result
+   for forms and details screens.
+   ════════════════════════════════════════ */
 
-/** Push the current list to the framework-free registry. */
+type ServerType = RequestType & { enabled?: boolean }
+
 const sync = (types: RequestType[]) => setRequestTypes(types)
 
 interface RequestTypesState {
   types: RequestType[]
-  /** Ids hidden from employees (visible but disabled in the dashboard). */
   disabledIds: string[]
-  addType: (type: RequestType) => void
-  updateType: (id: string, patch: Partial<RequestType>) => void
-  removeType: (id: string) => void
-  addField: (typeId: string, field: FormField) => void
-  updateField: (typeId: string, fieldId: string, patch: Partial<FormField>) => void
-  removeField: (typeId: string, fieldId: string) => void
-  toggle: (id: string) => void
-  reset: () => void
+  loading: boolean
+  error: string | null
+  fetchTypes: () => Promise<void>
+  addType: (type: RequestType) => Promise<void>
+  updateType: (id: string, patch: Partial<RequestType>) => Promise<void>
+  removeType: (id: string) => Promise<void>
+  addField: (typeId: string, field: FormField) => Promise<void>
+  updateField: (typeId: string, fieldId: string, patch: Partial<FormField>) => Promise<void>
+  removeField: (typeId: string, fieldId: string) => Promise<void>
+  toggle: (id: string) => Promise<void>
+  reset: () => Promise<void>
 }
 
-const mapType = (
-  types: RequestType[],
-  id: string,
-  fn: (type: RequestType) => RequestType,
-) => {
-  const next = types.map(t => (t.id === id ? fn(t) : t))
-  sync(next)
-  return next
-}
+const encode = (value: string) => encodeURIComponent(value)
 
 export const useRequestTypesStore = create<RequestTypesState>()(
   persist(
-    (set) => ({
-      types: defaultTypes,
+    (set, get) => ({
+      types: [],
       disabledIds: [],
+      loading: false,
+      error: null,
 
-      addType: type =>
-        set(state => {
-          const next = [...state.types, type]
+      fetchTypes: async () => {
+        set({ loading: true })
+        try {
+          const data = await apiGet<{ types: ServerType[] }>('/request-types')
+          sync(data.types)
+          set({
+            types: data.types,
+            disabledIds: data.types.filter(type => type.enabled === false).map(type => type.id),
+            error: null,
+          })
+        } catch (error) {
+          set({ error: (error as Error).message })
+        } finally {
+          set({ loading: false })
+        }
+      },
+
+      addType: async type => {
+        try {
+          await apiPost('/request-types', {
+            id: type.id,
+            title: type.title,
+            description: type.description,
+            color: type.color,
+            category: type.category,
+            fields: type.fields,
+            attachments: type.attachments,
+            approvalFlow: type.approvalFlow,
+            roles: type.roles,
+          })
+          await get().fetchTypes()
+        } catch (error) {
+          set({ error: (error as Error).message })
+        }
+      },
+
+      updateType: async (id, patch) => {
+        try {
+          await apiPatch(`/request-types/${encode(id)}`, {
+            title: patch.title,
+            description: patch.description,
+            color: patch.color,
+            category: patch.category,
+            fields: patch.fields,
+            attachments: patch.attachments,
+            approvalFlow: patch.approvalFlow,
+            roles: patch.roles,
+          })
+          await get().fetchTypes()
+        } catch (error) {
+          set({ error: (error as Error).message })
+        }
+      },
+
+      removeType: async id => {
+        try {
+          await apiDelete(`/request-types/${encode(id)}`)
+          const next = get().types.filter(type => type.id !== id)
           sync(next)
-          return { types: next }
-        }),
+          set(state => ({
+            types: next,
+            disabledIds: state.disabledIds.filter(item => item !== id),
+          }))
+        } catch (error) {
+          set({ error: (error as Error).message })
+        }
+      },
 
-      updateType: (id, patch) =>
-        set(state => ({ types: mapType(state.types, id, t => ({ ...t, ...patch })) })),
+      addField: async (typeId, field) => {
+        try {
+          await apiPost(`/request-types/${encode(typeId)}/fields`, field)
+          await get().fetchTypes()
+        } catch (error) {
+          set({ error: (error as Error).message })
+        }
+      },
 
-      removeType: id =>
-        set(state => {
-          const next = state.types.filter(t => t.id !== id)
-          sync(next)
-          return { types: next, disabledIds: state.disabledIds.filter(x => x !== id) }
-        }),
+      updateField: async (typeId, fieldId, patch) => {
+        try {
+          await apiPatch(`/request-types/${encode(typeId)}/fields/${encode(fieldId)}`, patch)
+          await get().fetchTypes()
+        } catch (error) {
+          set({ error: (error as Error).message })
+        }
+      },
 
-      addField: (typeId, field) =>
-        set(state => ({ types: mapType(state.types, typeId, t => ({ ...t, fields: [...t.fields, field] })) })),
+      removeField: async (typeId, fieldId) => {
+        try {
+          await apiDelete(`/request-types/${encode(typeId)}/fields/${encode(fieldId)}`)
+          await get().fetchTypes()
+        } catch (error) {
+          set({ error: (error as Error).message })
+        }
+      },
 
-      updateField: (typeId, fieldId, patch) =>
-        set(state => ({
-          types: mapType(state.types, typeId, t => ({
-            ...t,
-            fields: t.fields.map(f => (f.id === fieldId ? { ...f, ...patch } : f)),
-          })),
-        })),
-
-      removeField: (typeId, fieldId) =>
-        set(state => ({
-          types: mapType(state.types, typeId, t => ({
-            ...t,
-            fields: t.fields.filter(f => f.id !== fieldId),
-          })),
-        })),
-
-      toggle: id =>
+      toggle: async id => {
         set(state => ({
           disabledIds: state.disabledIds.includes(id)
-            ? state.disabledIds.filter(x => x !== id)
+            ? state.disabledIds.filter(item => item !== id)
             : [...state.disabledIds, id],
-        })),
+        }))
+        try {
+          await apiPost(`/request-types/${encode(id)}/toggle`)
+        } catch (error) {
+          set({ error: (error as Error).message })
+          await get().fetchTypes()
+        }
+      },
 
-      reset: () => {
-        sync(defaultTypes)
-        set({ types: defaultTypes, disabledIds: [] })
+      reset: async () => {
+        await get().fetchTypes()
       },
     }),
     {
       name: 'hr-request-types',
-      version: 5,
-      migrate: persistedState => {
-        const saved = persistedState as Partial<RequestTypesState>
-        const savedTypes = saved.types ?? []
-        const byId = new Map(savedTypes.map(type => [type.id, type]))
-        const defaultIds = new Set(defaultTypes.map(type => type.id))
-        const mergeFields = (type: RequestType): RequestType => {
-          const savedType = byId.get(type.id)
-          if (!savedType) return type
-          const savedFields = new Map(savedType.fields.map(field => [field.id, field]))
-          const defaultFieldIds = new Set(type.fields.map(field => field.id))
-          const fields = [
-            ...type.fields.map(field => {
-              const current = savedFields.get(field.id)
-              const merged = current ? { ...field, ...current } : field
-              return type.id === 'loan' && field.id === 'guarantor_hire_date'
-                ? { ...merged, required: true, readOnly: true }
-                : merged
-            }),
-            ...savedType.fields.filter(field => !defaultFieldIds.has(field.id)),
-          ]
-          return { ...type, ...savedType, fields }
-        }
-        return {
-          types: [
-            ...defaultTypes.map(mergeFields),
-            ...savedTypes.filter(type => !defaultIds.has(type.id)),
-          ],
-          disabledIds: saved.disabledIds ?? [],
-        }
-      },
+      version: 6,
+      partialize: state => ({ types: state.types, disabledIds: state.disabledIds }),
       onRehydrateStorage: () => state => {
         if (state) sync(state.types)
       },
@@ -138,7 +168,6 @@ export const useRequestTypesStore = create<RequestTypesState>()(
   ),
 )
 
-/** Sync once right after creation (covers the persisted state read above). */
 sync(useRequestTypesStore.getState().types)
 
 /** The catalogue filtered by the admin's enabled/disabled settings. */

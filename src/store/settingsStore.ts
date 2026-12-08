@@ -1,13 +1,13 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { apiGet, apiPatch } from '@/lib/api'
+import { useAuthStore } from '@/store/authStore'
 
 /* ════════════════════════════════════════
    SETTINGS STORE
-   ────────────────────────────────────────
-   Company profile + notification
-   preferences. Persisted so the admin's
-   choices survive a reload.
-════════════════════════════════════════ */
+   Company profile + branding + notification
+   preferences, persisted on the tenant row.
+   ════════════════════════════════════════ */
 
 export interface CompanySettings {
   name: string
@@ -21,56 +21,92 @@ export interface BrandingSettings {
   primaryColor: string
 }
 
-export const DEFAULT_TENANT_ID = 'elite-group'
+export const DEFAULT_TENANT_ID = 'demo'
 export const DEFAULT_BRANDING: BrandingSettings = {
   logoDataUrl: '',
   primaryColor: '#7c3aed',
 }
 
 const defaultCompany: CompanySettings = {
-  name: 'مجموعة النخبة',
-  email: 'hr@company.com',
-  phone: '0112345678',
-  website: 'www.company.com',
+  name: '',
+  email: '',
+  phone: '',
+  website: '',
 }
-
-const defaultNotifications = [true, true, false]
 
 interface SettingsState {
   company: CompanySettings
   notifications: boolean[]
   brandingByCompany: Record<string, BrandingSettings>
+  loading: boolean
+  fetchSettings: () => Promise<void>
   saveCompany: (company: CompanySettings) => void
   saveBranding: (companyId: string, branding: BrandingSettings) => void
   toggleNotification: (index: number) => void
-  reset: () => void
+  reset: () => Promise<void>
 }
+
+const tenantKey = () =>
+  useAuthStore.getState().user?.companyId ?? DEFAULT_TENANT_ID
 
 export const useSettingsStore = create<SettingsState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       company: defaultCompany,
-      notifications: defaultNotifications,
+      notifications: [true, true, false],
       brandingByCompany: {},
+      loading: false,
 
-      saveCompany: company => set({ company }),
-      saveBranding: (companyId, branding) => set(state => ({
-        brandingByCompany: { ...state.brandingByCompany, [companyId]: branding },
-      })),
+      fetchSettings: async () => {
+        set({ loading: true })
+        try {
+          const data = await apiGet<{
+            company: CompanySettings
+            branding: BrandingSettings
+            notifications: boolean[]
+          }>('/settings')
+          set(state => ({
+            company: data.company,
+            notifications: data.notifications?.length ? data.notifications : state.notifications,
+            brandingByCompany: {
+              ...state.brandingByCompany,
+              [tenantKey()]: data.branding,
+            },
+          }))
+        } finally {
+          set({ loading: false })
+        }
+      },
 
-      toggleNotification: index =>
+      saveCompany: company => {
+        set({ company })
+        void apiPatch('/settings', { company }).catch(() => undefined)
+      },
+
+      saveBranding: (companyId, branding) => {
         set(state => ({
-          notifications: state.notifications.map((v, i) => (i === index ? !v : v)),
-        })),
+          brandingByCompany: { ...state.brandingByCompany, [companyId]: branding },
+        }))
+        void apiPatch('/settings', { branding }).catch(() => undefined)
+      },
 
-      reset: () => set({ company: defaultCompany, notifications: defaultNotifications, brandingByCompany: {} }),
+      toggleNotification: index => {
+        const next = get().notifications.map((value, i) => (i === index ? !value : value))
+        set({ notifications: next })
+        void apiPatch('/settings', { notifications: next }).catch(() => undefined)
+      },
+
+      reset: async () => {
+        await get().fetchSettings()
+      },
     }),
     {
       name: 'hr-settings',
-      version: 2,
-      migrate: persistedState => ({
-        ...(persistedState as Partial<SettingsState>),
-        brandingByCompany: (persistedState as Partial<SettingsState>).brandingByCompany ?? {},
+      version: 3,
+      partialize: state => ({
+        company: state.company,
+        notifications: state.notifications,
+        brandingByCompany: state.brandingByCompany,
       }),
     },
   ),

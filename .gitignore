@@ -14,6 +14,12 @@ dist-ssr
 .env
 .env.*
 !.env.example
+render.env
+
+# Backend generated / local files
+server/src/generated
+server/uploads
+server/prisma/*.db
 
 # Editor directories and files
 .vscode/*

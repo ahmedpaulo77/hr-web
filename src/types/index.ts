@@ -54,6 +54,8 @@ export interface Attachment {
   name: string
   size: number
   type: string
+  /** Client-only: the file selected in the form, uploaded before submit. */
+  file?: File
 }
 
 export interface TimelineEvent {

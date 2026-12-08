@@ -1,225 +1,129 @@
-import { create } from 'zustand'
+﻿import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { buildSeedRequests } from '@/data/seedRequests'
-import { nextRequestId } from '@/lib/format'
-import { approvalFlowFor, isAssignedApprover } from '@/lib/approvals'
-import { useHrOperationsStore } from '@/store/hrOperationsStore'
-import type { Actor, ApprovalRole, NewRequestInput, RequestRecord, RequestStatus } from '@/types'
+import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api'
+import type { Actor, NewRequestInput, RequestRecord, RequestStatus } from '@/types'
 
-/* ════════════════════════════════════════
+/* â•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گ
    REQUESTS STORE
-   ────────────────────────────────────────
-   This is the only place UI reads/writes
-   requests. When the backend is ready, swap
-   the action bodies with API calls — every
-   screen keeps working unchanged.
-════════════════════════════════════════ */
-
-const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+   â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   Write-through cache in front of the API.
+   Every action talks to the backend and
+   replaces the affected row with the server
+   response, so approvals/leave effects stay
+   authoritative on the server.
+   â•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گ */
 
 interface RequestsState {
   requests: RequestRecord[]
-  addRequest: (input: NewRequestInput) => RequestRecord
-  updateRequest: (id: string, values: RequestRecord['values'], actor: Actor) => void
-  setStatus: (id: string, status: RequestStatus, actor: Actor, note?: string) => void
-  approve: (id: string, actor: Actor) => void
-  reject: (id: string, actor: Actor, reason: string) => void
-  cancel: (id: string, actor: Actor) => void
-  reset: () => void
-  clearAll: () => void
-}
-
-const STATUS_LABEL: Record<RequestStatus, string> = {
-  pending: 'تم إعادة الطلب إلى قائمة الانتظار',
-  processing: 'الطلب قيد المعالجة',
-  approved: 'تمت الموافقة على الطلب',
-  rejected: 'تم رفض الطلب',
-  cancelled: 'تم إلغاء الطلب',
-}
-
-const approvalRoleOf = (actor: Actor): ApprovalRole | null => {
-  if (actor.userRole === 'manager' || actor.userRole === 'admin') return actor.userRole
-  if (actor.role === 'مدير') return 'manager'
-  if (actor.role === 'موارد بشرية') return 'admin'
-  return null
-}
-
-const applyApprovedLeave = (request: RequestRecord) => {
-  const days = Math.max(0, Number(request.values.days_count) || 0)
-  const leaveEffect = request.typeId === 'leave-annual'
-    ? 'annual'
-    : request.typeId === 'leave-sale'
-      ? 'sale'
-      : request.typeId === 'leave-donation'
-        ? 'donation'
-        : null
-  if (!leaveEffect) return
-  const recipientId = String(request.values.recipient_id ?? '').trim().toLowerCase()
-  useHrOperationsStore.getState().applyApprovedLeave(
-    request.id,
-    request.employeeId,
-    leaveEffect,
-    days,
-    recipientId,
-  )
+  loading: boolean
+  error: string | null
+  fetchRequests: () => Promise<void>
+  addRequest: (input: NewRequestInput) => Promise<RequestRecord>
+  updateRequest: (id: string, values: RequestRecord['values'], actor: Actor) => Promise<void>
+  setStatus: (id: string, status: RequestStatus, actor: Actor, note?: string) => Promise<void>
+  approve: (id: string, actor: Actor) => Promise<void>
+  reject: (id: string, actor: Actor, reason: string) => Promise<void>
+  cancel: (id: string, actor: Actor) => Promise<void>
+  reset: () => Promise<void>
+  clearAll: () => Promise<void>
 }
 
 export const useRequestsStore = create<RequestsState>()(
   persist(
-    (set, get) => ({
-      requests: buildSeedRequests(),
-
-      addRequest: input => {
-        const now = new Date().toISOString()
-        const request: RequestRecord = {
-          id: nextRequestId(get().requests),
-          typeId: input.typeId,
-          typeTitle: input.typeTitle,
-          status: 'pending',
-          employeeId: input.employee.id,
-          employeeName: input.employee.name,
-          employeeNumber: input.employee.employeeNumber,
-          department: input.employee.department,
-          submittedAt: now,
-          updatedAt: now,
-          submittedBy: input.submittedBy,
-          values: input.values,
-          attachments: input.attachments,
-          approvalFlow: input.approvalFlow?.length ? input.approvalFlow : ['manager'],
-          approvalStage: 0,
-          timeline: [
-            {
-              id: uid(),
-              at: now,
-              label: 'تم تقديم الطلب',
-              by: input.submittedBy.name,
-              role: input.submittedBy.role,
-            },
-          ],
-        }
-        set(state => ({ requests: [request, ...state.requests] }))
-        return request
-      },
-
-      updateRequest: (id, values, actor) =>
+    (set, get) => {
+      const replace = (request: RequestRecord) =>
         set(state => ({
-          requests: state.requests.map(r => {
-            if (r.id !== id || r.status !== 'pending') return r
-            const now = new Date().toISOString()
-            return {
-              ...r,
-              values,
-              updatedAt: now,
-              timeline: [
-                ...r.timeline,
-                {
-                  id: uid(),
-                  at: now, label: 'تم تعديل بيانات الطلب', by: actor.name, role: actor.role,
-                },
-              ],
-            }
-          }),
-        })),
-
-      setStatus: (id, status, actor, note) => {
-        const request = get().requests.find(item => item.id === id)
-        if (!request || request.status === status) return
-
-        set(state => ({
-          requests: state.requests.map(r => {
-            if (r.id !== id) return r
-            const now = new Date().toISOString()
-            return {
-              ...r,
-              status,
-              updatedAt: now,
-              rejectionReason: status === 'rejected' ? note : r.rejectionReason,
-              timeline: [
-                ...r.timeline,
-                {
-                  id: uid(),
-                  at: now,
-                  label: STATUS_LABEL[status],
-                  by: actor.name,
-                  role: actor.role,
-                  note,
-                },
-              ],
-            }
-          }),
+          requests: state.requests.map(row => (row.id === request.id ? request : row)),
         }))
 
-        if (status === 'approved') applyApprovedLeave(request)
-      },
+      return {
+        requests: [],
+        loading: false,
+        error: null,
 
-      approve: (id, actor) => {
-        const request = get().requests.find(item => item.id === id)
-        if (!request || !['pending', 'processing'].includes(request.status)) return
+        fetchRequests: async () => {
+          set({ loading: true })
+          try {
+            const data = await apiGet<{ requests: RequestRecord[] }>('/requests')
+            set({ requests: data.requests, error: null })
+          } catch (error) {
+            set({ error: (error as Error).message })
+          } finally {
+            set({ loading: false })
+          }
+        },
 
-        const flow: ApprovalRole[] = approvalFlowFor(request)
-        const currentStage = request.approvalStage ?? 0
-        const currentRole = flow[currentStage]
-        const actorRole = approvalRoleOf(actor)
-        if (!currentRole || !isAssignedApprover(request, { id: actor.id, role: actorRole })) return
+        addRequest: async input => {
+          const data = await apiPost<{ request: RequestRecord }>('/requests', {
+            typeId: input.typeId,
+            values: input.values,
+            approvalFlow: input.approvalFlow,
+            attachmentIds: input.attachments.map(attachment => attachment.id),
+          })
+          set(state => ({ requests: [data.request, ...state.requests] }))
+          return data.request
+        },
 
-        const nextStage = currentStage + 1
-        const finalStage = nextStage >= flow.length
-        const nextStatus: RequestStatus = finalStage ? 'approved' : flow[nextStage] === 'admin' ? 'processing' : 'pending'
-        const now = new Date().toISOString()
-        const nextRoleLabel = flow[nextStage] === 'admin' ? 'الموارد البشرية' : 'المدير المباشر'
+        updateRequest: async (id, values) => {
+          const data = await apiPatch<{ request: RequestRecord }>(`/requests/${id}`, { values })
+          replace(data.request)
+        },
 
-        set(state => ({
-          requests: state.requests.map(item => item.id !== id ? item : {
-            ...item,
-            status: nextStatus,
-            approvalFlow: flow,
-            approvalStage: nextStage,
-            updatedAt: now,
-            timeline: [
-              ...item.timeline,
-              {
-                id: uid(),
-                at: now,
-                label: finalStage ? 'تمت الموافقة النهائية على الطلب' : `تم اعتماد المرحلة والانتقال إلى ${nextRoleLabel}`,
-                by: actor.name,
-                role: actor.role,
-              },
-            ],
-          }),
-        }))
+        setStatus: async (id, status, _actor, note) => {
+          const data = await apiPost<{ request: RequestRecord }>(`/requests/${id}/status`, {
+            status,
+            note,
+          })
+          replace(data.request)
+        },
 
-        if (finalStage) applyApprovedLeave(request)
-      },
-      reject: (id, actor, reason) => {
-        const request = get().requests.find(item => item.id === id)
-        const actorRole = approvalRoleOf(actor)
-        if (!request || !actorRole || !isAssignedApprover(request, { id: actor.id, role: actorRole })) return
-        get().setStatus(id, 'rejected', actor, reason)
-      },
-      cancel: (id, actor) => get().setStatus(id, 'cancelled', actor, 'أُلغي بواسطة الموظف'),
+        approve: async (id, _actor) => {
+          try {
+            const data = await apiPost<{ request: RequestRecord }>(`/requests/${id}/approve`)
+            replace(data.request)
+          } catch (error) {
+            set({ error: (error as Error).message })
+          }
+        },
 
-      reset: () => set({ requests: buildSeedRequests() }),
-      clearAll: () => set({ requests: [] }),
-    }),
+        reject: async (id, _actor, reason) => {
+          try {
+            const data = await apiPost<{ request: RequestRecord }>(`/requests/${id}/reject`, {
+              reason,
+            })
+            replace(data.request)
+          } catch (error) {
+            set({ error: (error as Error).message })
+          }
+        },
+
+        cancel: async (id, _actor) => {
+          try {
+            const data = await apiPost<{ request: RequestRecord }>(`/requests/${id}/cancel`)
+            replace(data.request)
+          } catch (error) {
+            set({ error: (error as Error).message })
+          }
+        },
+
+        reset: async () => {
+          await get().fetchRequests()
+        },
+
+        clearAll: async () => {
+          try {
+            await apiDelete('/requests')
+            set({ requests: [] })
+          } catch (error) {
+            set({ error: (error as Error).message })
+          }
+        },
+      }
+    },
     {
       name: 'hr-requests',
-      version: 3,
-      migrate: persistedState => {
-        const saved = persistedState as Partial<RequestsState>
-        const requests = (saved.requests ?? []).map(request => ({
-          ...request,
-          approvalFlow: request.approvalFlow?.length ? request.approvalFlow : ['manager' as const],
-          approvalStage: request.approvalStage ?? 0,
-        }))
-        const savedIds = new Set(requests.map(request => request.id))
-        return {
-          ...saved,
-          requests: [
-            ...requests,
-            ...buildSeedRequests().filter(request => !savedIds.has(request.id)),
-          ],
-        }
-      },
-    }
-  )
+      version: 4,
+      partialize: state => ({ requests: state.requests }),
+    },
+  ),
 )

@@ -163,8 +163,15 @@ export const setEmployees = (list: Employee[]) => {
 export const getEmployeeById = (id?: string | null) =>
   id ? registry.find(e => e.id === id) ?? null : null
 
-export const getEmployeeByEmail = (email?: string | null) =>
-  registry.find(e => e.id === email) ?? null
+export const getEmployeeByEmail = (value?: string | null) => {
+  if (!value) return null
+  const needle = value.trim().toLowerCase()
+  return (
+    registry.find(
+      e => e.email.toLowerCase() === needle || e.id === value || e.id === needle,
+    ) ?? null
+  )
+}
 
 /** Employees reporting to a given manager id */
 export const getTeam = (managerId?: string | null) =>

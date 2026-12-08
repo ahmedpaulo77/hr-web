@@ -1,66 +1,43 @@
 import type { EmployeeDocument } from '@/store/hrOperationsStore'
+import { api, fetchFileUrl } from '@/lib/api'
 
-interface StoredDocument extends EmployeeDocument {
-  blob: Blob
+/* Documents now live in the backend object storage.
+   These helpers keep the profile page unaware of the transport. */
+
+export async function uploadDocument(
+  employeeId: string,
+  category: string,
+  file: File,
+): Promise<EmployeeDocument> {
+  const form = new FormData()
+  form.append('file', file, file.name)
+  const query = new URLSearchParams({
+    kind: 'document',
+    employeeId,
+    category,
+  })
+  const data = await api<{ document: EmployeeDocument }>(`/uploads?${query.toString()}`, {
+    method: 'POST',
+    formData: form,
+  })
+  return data.document
 }
 
-const DATABASE_NAME = 'hr-portal-documents'
-const STORE_NAME = 'documents'
-const DATABASE_VERSION = 1
-
-function openDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
-    request.onupgradeneeded = () => {
-      const database = request.result
-      if (!database.objectStoreNames.contains(STORE_NAME)) {
-        database.createObjectStore(STORE_NAME, { keyPath: 'id' })
-      }
-    }
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
-}
-
-export async function saveDocument(document: EmployeeDocument, blob: Blob): Promise<void> {
-  const database = await openDatabase()
-  await new Promise<void>((resolve, reject) => {
-    const transaction = database.transaction(STORE_NAME, 'readwrite')
-    transaction.objectStore(STORE_NAME).put({ ...document, blob } satisfies StoredDocument)
-    transaction.oncomplete = () => resolve()
-    transaction.onerror = () => reject(transaction.error)
-  })
-  database.close()
+/** Backwards-compatible wrapper used by older call sites. */
+export async function saveDocument(
+  document: EmployeeDocument,
+  blob: Blob,
+): Promise<EmployeeDocument> {
+  const file = new File([blob], document.name, { type: document.type })
+  return uploadDocument(document.employeeId, document.category, file)
 }
 
 export async function openDocument(documentId: string): Promise<void> {
-  const preview = window.open('about:blank', '_blank')
-  if (!preview) return
-
-  const database = await openDatabase()
-  const stored = await new Promise<StoredDocument | undefined>((resolve, reject) => {
-    const request = database.transaction(STORE_NAME).objectStore(STORE_NAME).get(documentId)
-    request.onsuccess = () => resolve(request.result as StoredDocument | undefined)
-    request.onerror = () => reject(request.error)
-  })
-  database.close()
-  if (!stored) {
-    preview.close()
-    return
-  }
-
-  const url = URL.createObjectURL(stored.blob)
-  preview.location.href = url
+  const url = await fetchFileUrl(`/uploads/${documentId}/download`)
+  window.open(url, '_blank', 'noopener')
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 export async function deleteDocument(documentId: string): Promise<void> {
-  const database = await openDatabase()
-  await new Promise<void>((resolve, reject) => {
-    const transaction = database.transaction(STORE_NAME, 'readwrite')
-    transaction.objectStore(STORE_NAME).delete(documentId)
-    transaction.oncomplete = () => resolve()
-    transaction.onerror = () => reject(transaction.error)
-  })
-  database.close()
+  await api(`/hr/documents/${documentId}`, { method: 'DELETE' })
 }

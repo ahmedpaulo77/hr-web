@@ -1,6 +1,7 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
+import { bootstrapSession } from '@/lib/bootstrap'
 import ScrollToTop from '@/components/ScrollToTop'
 import PageLoader from '@/components/ui/PageLoader'
 import BrandTheme from '@/components/ui/BrandTheme'
@@ -59,6 +60,10 @@ function ProtectedRoute({ children, role }: { children: React.ReactNode; role?: 
 
 export default function App() {
   const { user } = useAuthStore()
+
+  useEffect(() => {
+    if (user) void bootstrapSession()
+  }, [user])
 
   return (
     <>

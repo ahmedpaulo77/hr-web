@@ -1,108 +1,153 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { seedEmployees, setEmployees } from '@/data/employees'
+import { setEmployees } from '@/data/employees'
+import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api'
 import type { Dependent, Employee } from '@/types'
 
 /* ════════════════════════════════════════
    EMPLOYEES STORE
    ────────────────────────────────────────
-   The admin manages the whole staff
-   directory from the dashboard. `setEmployees`
-   keeps the module-level registry in
-   `data/employees` in sync so helpers like
-   `getEmployeeByEmail`, `getTeam` and
-   `lib/requests` always read the current
-   list.
-════════════════════════════════════════ */
+   The backend is the source of truth. The
+   store keeps a local cache for the UI and
+   mirrors it into `data/employees` so the
+   framework-free helpers keep working.
+   ════════════════════════════════════════ */
 
-/** Push the current list to the framework-free registry. */
 const sync = (list: Employee[]) => setEmployees(list)
 
-export type NewEmployee = Omit<Employee, 'id' | 'dependents'> & { dependents?: Dependent[] }
+export type NewEmployee = Omit<Employee, 'id' | 'dependents'> & {
+  dependents?: Dependent[]
+  password?: string
+}
+
+const clean = (value?: string | null) => value?.trim() ?? ''
 
 interface EmployeesState {
   employees: Employee[]
-  addEmployee: (input: NewEmployee) => Employee
-  updateEmployee: (id: string, patch: Partial<Employee>) => void
-  removeEmployee: (id: string) => void
-  toggleStatus: (id: string) => void
-  reset: () => void
-  /** Keeps only the given employee ids (used when clearing demo data). */
-  keepOnly: (ids: string[]) => void
+  loading: boolean
+  error: string | null
+  fetchEmployees: () => Promise<void>
+  addEmployee: (input: NewEmployee) => Promise<Employee | null>
+  updateEmployee: (id: string, patch: Partial<Employee>) => Promise<void>
+  removeEmployee: (id: string) => Promise<void>
+  toggleStatus: (id: string) => Promise<void>
+  reset: () => Promise<void>
+  keepOnly: (emails: string[]) => Promise<void>
 }
 
 export const useEmployeesStore = create<EmployeesState>()(
   persist(
-    (set) => ({
-      employees: seedEmployees,
+    (set, get) => {
+      const apply = (list: Employee[]) => {
+        sync(list)
+        set({ employees: list })
+      }
 
-      addEmployee: input => {
-        const created: Employee = {
-          ...input,
-          id: input.email || `emp-${Date.now()}`,
-          dependents: input.dependents ?? [],
-        }
-        set(state => {
-          const next = [...state.employees, created]
-          sync(next)
-          return { employees: next }
-        })
-        return created
-      },
+      return {
+        employees: [],
+        loading: false,
+        error: null,
 
-      updateEmployee: (id, patch) =>
-        set(state => {
-          const next = state.employees.map(e => (e.id === id ? { ...e, ...patch } : e))
-          sync(next)
-          return { employees: next }
-        }),
+        fetchEmployees: async () => {
+          set({ loading: true })
+          try {
+            const data = await apiGet<{ employees: Employee[] }>('/employees')
+            apply(data.employees)
+            set({ error: null })
+          } catch (error) {
+            set({ error: (error as Error).message })
+          } finally {
+            set({ loading: false })
+          }
+        },
 
-      removeEmployee: id =>
-        set(state => {
-          const next = state.employees.filter(e => e.id !== id)
-          sync(next)
-          return { employees: next }
-        }),
+        addEmployee: async input => {
+          try {
+            const data = await apiPost<{ employee: Employee; temporaryPassword?: string }>(
+              '/employees',
+              {
+                name: clean(input.name),
+                email: clean(input.email).toLowerCase(),
+                employeeNumber: clean(input.employeeNumber),
+                department: clean(input.department),
+                position: clean(input.position),
+                location: clean(input.location),
+                nationality: clean(input.nationality),
+                hireDate: input.hireDate,
+                monthlySalary: input.monthlySalary ?? undefined,
+                managerId: input.managerId || null,
+                role: input.role,
+                status: input.status,
+                password: input.password,
+                dependents: input.dependents?.length ? input.dependents : undefined,
+              },
+            )
+            await get().fetchEmployees()
+            return data.employee
+          } catch (error) {
+            set({ error: (error as Error).message })
+            return null
+          }
+        },
 
-      toggleStatus: id =>
-        set(state => {
-          const next = state.employees.map(e => {
-            if (e.id !== id) return e
-            const status: Employee['status'] = e.status === 'active' ? 'inactive' : 'active'
-            return { ...e, status }
-          })
-          sync(next)
-          return { employees: next }
-        }),
+        updateEmployee: async (id, patch) => {
+          try {
+            await apiPatch(`/employees/${id}`, {
+              name: patch.name,
+              email: patch.email?.toLowerCase(),
+              employeeNumber: patch.employeeNumber,
+              department: patch.department,
+              position: patch.position,
+              location: patch.location,
+              nationality: patch.nationality,
+              hireDate: patch.hireDate,
+              monthlySalary: patch.monthlySalary,
+              managerId: patch.managerId === undefined ? undefined : patch.managerId,
+              role: patch.role,
+              status: patch.status,
+            })
+            await get().fetchEmployees()
+          } catch (error) {
+            set({ error: (error as Error).message })
+          }
+        },
 
-      reset: () => {
-        sync(seedEmployees)
-        set({ employees: seedEmployees })
-      },
+        removeEmployee: async id => {
+          try {
+            await apiDelete(`/employees/${id}`)
+            await get().fetchEmployees()
+          } catch (error) {
+            set({ error: (error as Error).message })
+          }
+        },
 
-      keepOnly: ids => {
-        const keep = new Set(ids)
-        set(state => {
-          const next = state.employees.filter(employee => keep.has(employee.id))
-          sync(next)
-          return { employees: next }
-        })
-      },
-    }),
+        toggleStatus: async id => {
+          try {
+            await apiPost(`/employees/${id}/status`)
+            await get().fetchEmployees()
+          } catch (error) {
+            set({ error: (error as Error).message })
+          }
+        },
+
+        reset: async () => {
+          await get().fetchEmployees()
+        },
+
+        keepOnly: async emails => {
+          try {
+            await apiPost('/employees/keep-only', { emails })
+            await get().fetchEmployees()
+          } catch (error) {
+            set({ error: (error as Error).message })
+          }
+        },
+      }
+    },
     {
       name: 'hr-employees',
-      version: 2,
-      migrate: persistedState => {
-        const saved = persistedState as Partial<EmployeesState>
-        const salaryDefaults = new Map(seedEmployees.map(employee => [employee.id, employee.monthlySalary]))
-        return {
-          ...saved,
-          employees: (saved.employees ?? seedEmployees).map(employee => ({
-            ...employee,
-            monthlySalary: employee.monthlySalary ?? salaryDefaults.get(employee.id),
-          })),
-        }
-      },
+      version: 3,
+      partialize: state => ({ employees: state.employees }),
       onRehydrateStorage: () => state => {
         if (state) sync(state.employees)
       },
@@ -110,5 +155,4 @@ export const useEmployeesStore = create<EmployeesState>()(
   ),
 )
 
-/** Sync once right after creation (covers the persisted state read above). */
 sync(useEmployeesStore.getState().employees)

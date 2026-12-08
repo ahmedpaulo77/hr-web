@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
-  ArrowRight, FileText, Paperclip, Check, X, Prohibit, Printer,
+  ArrowRight, FileText, Paperclip, Check, X, Prohibit, Printer, DownloadSimple,
 } from '@phosphor-icons/react'
 import { useRequestsStore } from '@/store/requestsStore'
 import { useAuthStore } from '@/store/authStore'
@@ -11,6 +11,7 @@ import { requestsForManager } from '@/lib/requests'
 import { approvalFlowFor, approvalStageFor, currentApprovalRole, isAssignedApprover } from '@/lib/approvals'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { iconForType } from '@/lib/requestIcons'
+import { openAttachment } from '@/lib/uploads'
 import Badge from '@/components/ui/Badge'
 import Timeline from '@/components/ui/Timeline'
 import ReasonDialog from '@/components/ui/ReasonDialog'
@@ -224,7 +225,17 @@ export default function RequestDetails() {
                 {request.attachments.map(file => (
                   <li key={file.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
                     <span className="text-xs font-bold text-white/70 truncate">{file.name}</span>
-                    <span className="text-[10px] text-white/25 flex-shrink-0">{Math.max(1, Math.round(file.size / 1024))} KB</span>
+                    <span className="flex items-center gap-3 flex-shrink-0">
+                      <span className="text-[10px] text-white/25">{Math.max(1, Math.round(file.size / 1024))} KB</span>
+                      <button
+                        type="button"
+                        onClick={() => { openAttachment(file.id).catch(() => undefined) }}
+                        className="w-7 h-7 rounded-lg flex items-center justify-center text-white/30 hover:text-violet-300 hover:bg-violet-500/10 transition-colors"
+                        aria-label={`تحميل ${file.name}`}
+                      >
+                        <DownloadSimple size={14} weight="bold" />
+                      </button>
+                    </span>
                   </li>
                 ))}
               </ul>

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
-import { tenantIdFromLocation } from '@/lib/tenant'
+import { bootstrapSession } from '@/lib/bootstrap'
+import { ApiError } from '@/lib/api'
 import { Eye, EyeSlash, ArrowLeft, SpinnerGap, User, Briefcase, GearSix, WarningCircle } from '@phosphor-icons/react'
 
 const demoAccounts = [
@@ -14,31 +15,26 @@ export default function LoginPage() {
   const [email,    setEmail]    = useState('')
   const [password, setPassword] = useState('')
   const [showPass, setShowPass] = useState(false)
-  const [loading,  setLoading]  = useState(false)
   const [error,    setError]    = useState('')
   const [notice,   setNotice]   = useState('')
-  const { login }  = useAuthStore()
-  const navigate   = useNavigate()
+  const { signIn, loading } = useAuthStore()
+  const navigate = useNavigate()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
     setNotice('')
-    setLoading(true)
-    await new Promise(r => setTimeout(r, 900))
-    const acc = demoAccounts.find(a => a.email === email && a.password === password)
-    if (!acc) { setError('البريد الإلكتروني أو كلمة المرور غير صحيحة'); setLoading(false); return }
-    login({
-      id: acc.email,
-      name: acc.name,
-      email: acc.email,
-      role: acc.role,
-      department: acc.dept,
-      position: acc.pos,
-      companyId: tenantIdFromLocation(),
-      companyName: 'مجموعة النخبة',
-    }, 'demo-token')
-    navigate('/app')
+    try {
+      await signIn(email, password)
+      await bootstrapSession(true)
+      navigate('/app')
+    } catch (error) {
+      setError(
+        error instanceof ApiError
+          ? error.message
+          : 'تعذّر تسجيل الدخول، تأكد من اتصال الخادم وحاول مرة أخرى',
+      )
+    }
   }
 
   return (

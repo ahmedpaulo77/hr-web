@@ -2,10 +2,10 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, Users, Buildings, Globe, Heart } from '@phosphor-icons/react'
 
 const team = [
-  { name: 'عبدالله الحارثي', role: 'المؤسس والرئيس التنفيذي',  avatar: 'ع', color: 'from-violet-500 to-purple-700' },
-  { name: 'سارة المطيري',    role: 'مدير المنتج',               avatar: 'س', color: 'from-emerald-500 to-teal-600' },
-  { name: 'خالد البقمي',     role: 'المدير التقني',              avatar: 'خ', color: 'from-amber-500 to-orange-600' },
-  { name: 'نورة العمري',     role: 'مدير تجربة المستخدم',       avatar: 'ن', color: 'from-cyan-500 to-blue-600' },
+  { name: 'الشركات الصغيرة',   role: 'طلبات وإجازات وحضور بدون تعقيد',          avatar: 'ص', color: 'from-violet-500 to-purple-700' },
+  { name: 'الشركات المتوسطة',  role: 'أدوار متعددة وموافقات على مرحلتين',        avatar: 'م', color: 'from-emerald-500 to-teal-600' },
+  { name: 'إدارات HR',         role: 'كتالوج طلبات وإعدادات قابلة للتخصيص',      avatar: 'ه', color: 'from-amber-500 to-orange-600' },
+  { name: 'الفرق الموزعة',     role: 'وصول من أي جهاز بواجهة عربية كاملة',        avatar: 'و', color: 'from-cyan-500 to-blue-600' },
 ]
 
 const values = [
@@ -27,17 +27,17 @@ export default function AboutPage() {
             نبني مستقبل<br /><span className="text-gradient">إدارة HR</span>
           </h1>
           <p className="text-white/45 text-xl max-w-2xl mx-auto leading-relaxed">
-            HR Portal وُلد من تجربة حقيقية مع تعقيدات إدارة الموارد البشرية في الشركات العربية. مهمتنا تبسيط العمل وتمكين الناس.
+            HR Portal بُني لتبسيط إدارة الموارد البشرية في الشركات العربية: طلبات واضحة، موافقات سريعة، وبيانات محفوظة في مكان واحد.
           </p>
         </div>
 
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-5 stagger">
           {[
-            { n: '2021', l: 'سنة التأسيس' },
-            { n: '+500', l: 'شركة عميلة' },
-            { n: '+50K', l: 'موظف نشط' },
-            { n: '12',   l: 'دولة عربية' },
+            { n: '31+',  l: 'نوع طلب جاهز' },
+            { n: '3',    l: 'أدوار وصلاحيات' },
+            { n: '100%', l: 'واجهة عربية' },
+            { n: 'SaaS', l: 'متعدد الشركات' },
           ].map(s => (
             <div key={s.l} className="glass border-gradient p-6 text-center animate-fade-up">
               <p className="text-4xl font-black text-gradient mb-2">{s.n}</p>
@@ -64,7 +64,7 @@ export default function AboutPage() {
 
         {/* Team */}
         <div>
-          <h2 className="text-3xl font-black text-white text-center mb-10">الفريق</h2>
+          <h2 className="text-3xl font-black text-white text-center mb-10">لمن صُمم HR Portal؟</h2>
           <div className="grid md:grid-cols-4 gap-5 stagger">
             {team.map(m => (
               <div key={m.name} className="glass border-gradient p-6 text-center animate-fade-up hover:-translate-y-1 transition-all">
@@ -81,7 +81,7 @@ export default function AboutPage() {
         {/* CTA */}
         <div className="text-center">
           <Link to="/contact" className="btn-primary text-base px-8 py-4 shadow-2xl shadow-violet-900/50">
-            انضم لفريقنا
+            تواصل معنا
             <ArrowLeft size={18} weight="bold" />
           </Link>
         </div>

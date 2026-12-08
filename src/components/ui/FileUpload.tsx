@@ -38,6 +38,7 @@ export default function FileUpload({ files, onChange, required, hint, error }: P
         name: file.name,
         size: file.size,
         type: file.type,
+        file,
       })
     }
 

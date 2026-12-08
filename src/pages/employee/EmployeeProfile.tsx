@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useAuthStore } from '@/store/authStore'
 import { useEmployeesStore } from '@/store/employeesStore'
 import { useHrOperationsStore, type EmployeeDocument } from '@/store/hrOperationsStore'
-import { deleteDocument, openDocument, saveDocument } from '@/lib/documentVault'
+import { openDocument, saveDocument } from '@/lib/documentVault'
 import { CloudArrowUp, DownloadSimple, FilePdf, IdentificationCard, Trash, UserCircle } from '@phosphor-icons/react'
 
 const documentCategories = [
@@ -66,8 +66,8 @@ export default function EmployeeProfile() {
       uploadedAt: new Date().toISOString(),
     }
     try {
-      await saveDocument(document, file)
-      addDocument(document)
+      const saved = await saveDocument(document, file)
+      addDocument(saved)
     } catch {
       setError('تعذر حفظ الملف في هذا المتصفح. حاول مرة أخرى.')
     } finally {
@@ -76,7 +76,6 @@ export default function EmployeeProfile() {
   }
 
   const remove = async (document: EmployeeDocument) => {
-    await deleteDocument(document.id)
     removeDocument(employee.id, document.id)
   }
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FloppyDisk, CheckCircle, Trash, ArrowCounterClockwise, Database } from '@phosphor-icons/react'
+import { FloppyDisk, CheckCircle, Trash, ArrowClockwise, Database } from '@phosphor-icons/react'
 import { DEFAULT_BRANDING, useSettingsStore } from '@/store/settingsStore'
 import type { BrandingSettings } from '@/store/settingsStore'
 import { useTenantId } from '@/lib/tenant'
@@ -26,24 +26,30 @@ export default function Settings() {
   const [confirm, setConfirm] = useState<'clear' | 'restore' | null>(null)
   const [dataNotice, setDataNotice] = useState('')
 
-  const clearDemoData = () => {
-    useEmployeesStore.getState().keepOnly(DEMO_ACCOUNT_IDS)
-    useRequestsStore.getState().clearAll()
-    useHrOperationsStore.getState().clearAll()
-    useDependentsStore.getState().clearAll()
+  const clearDemoData = async () => {
     setConfirm(null)
+    setDataNotice('جارٍ مسح البيانات…')
+    await Promise.all([
+      useEmployeesStore.getState().keepOnly(DEMO_ACCOUNT_IDS),
+      useRequestsStore.getState().clearAll(),
+      useHrOperationsStore.getState().clearAll(),
+    ])
+    useDependentsStore.getState().clearAll()
     setDataNotice('تم مسح البيانات التجريبية. بقي فقط حسابات الدخول الثلاثة.')
   }
 
-  const restoreDemoData = () => {
-    useEmployeesStore.getState().reset()
-    useRequestsStore.getState().reset()
-    useHrOperationsStore.getState().reset()
-    useDependentsStore.getState().reset()
-    useOrganizationStore.getState().reset()
-    useRequestTypesStore.getState().reset()
+  const refreshData = async () => {
     setConfirm(null)
-    setDataNotice('تمت استعادة البيانات التجريبية بالكامل.')
+    setDataNotice('جارٍ تحديث البيانات من الخادم…')
+    await Promise.all([
+      useEmployeesStore.getState().reset(),
+      useRequestsStore.getState().reset(),
+      useHrOperationsStore.getState().reset(),
+      useOrganizationStore.getState().reset(),
+      useRequestTypesStore.getState().reset(),
+    ])
+    useDependentsStore.getState().reset()
+    setDataNotice('تم تحديث البيانات من الخادم.')
   }
 
   const handleSave = () => {
@@ -186,7 +192,7 @@ export default function Settings() {
             <Database size={18} weight="duotone" className="text-violet-400" />
             بيانات النظام
           </h3>
-          <p className="mt-1 text-xs text-white/35">كل البيانات محفوظة محلياً في هذا المتصفح (localStorage).</p>
+          <p className="mt-1 text-xs text-white/35">كل البيانات محفوظة في قاعدة بيانات الشركة على الخادم.</p>
         </div>
         <div className="space-y-4 p-6">
           <p className="text-xs leading-relaxed text-white/40">
@@ -206,7 +212,7 @@ export default function Settings() {
               onClick={() => { setDataNotice(''); setConfirm('restore') }}
               className="btn-outline py-2.5"
             >
-              <ArrowCounterClockwise size={16} weight="bold" /> استعادة البيانات التجريبية
+              <ArrowClockwise size={16} weight="bold" /> تحديث البيانات من الخادم
             </button>
           </div>
           {dataNotice && (
@@ -235,7 +241,7 @@ export default function Settings() {
       <ReasonDialog
         open={confirm === 'clear'}
         title="مسح البيانات التجريبية"
-        description="سيتم حذف جميع الطلبات وسجلات الحضور والتابعين والاحتفاظ بحسابات الدخول الثلاثة فقط. يمكنك التراجع لاحقاً من زر الاستعادة."
+        description="سيتم حذف جميع الطلبات وسجلات الحضور والتابعين والاحتفاظ بحسابات الدخول الثلاثة فقط. لا يمكن التراجع عن هذا الإجراء من الواجهة؛ لإعادة بيانات العرض شغّل الأمر npm run db:seed على الخادم."
         confirmLabel="نعم، امسح البيانات"
         tone="danger"
         requireReason={false}
@@ -245,13 +251,13 @@ export default function Settings() {
 
       <ReasonDialog
         open={confirm === 'restore'}
-        title="استعادة البيانات التجريبية"
-        description="سيتم استرجاع الموظفين والطلبات والحضور والتابعين وأنواع الطلبات إلى حالتها الأصلية."
-        confirmLabel="استعادة البيانات"
+        title="تحديث البيانات من الخادم"
+        description="سيتم إعادة قراءة الموظفين والطلبات والحضور وأنواع الطلبات من الخادم. لن تُستعاد البيانات المحذوفة."
+        confirmLabel="تحديث الآن"
         tone="neutral"
         requireReason={false}
         onClose={() => setConfirm(null)}
-        onConfirm={restoreDemoData}
+        onConfirm={refreshData}
       />
     </div>
   )
