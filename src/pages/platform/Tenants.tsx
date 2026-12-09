@@ -28,6 +28,7 @@ interface NewTenantForm {
 }
 
 type Notice = { type: 'ok' | 'err'; text: string } | null
+type CreatedTenant = { name: string; slug: string; email: string; password: string } | null
 
 const empty: NewTenantForm = {
   name: '', slug: '', adminName: '', adminEmail: '', adminPassword: '', plan: 'starter',
@@ -59,6 +60,7 @@ export default function Tenants() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice>(null)
+  const [created, setCreated] = useState<CreatedTenant>(null)
   const [copied, setCopied] = useState<string | null>(null)
   const [showPassword, setShowPassword] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -93,13 +95,19 @@ export default function Tenants() {
     setSaving(true)
     setError(null)
     setNotice(null)
+    setCreated(null)
     try {
+      const submitted = { ...form }
       const result = await apiPost<{ tenant: { slug: string; name: string } }>('/platform/tenants', form)
       setForm(empty)
       setShowForm(false)
-      setNotice({
-        type: 'ok',
-        text: `تم إنشاء "${result.tenant.name}". رابط دخول المسؤول: ${loginLinkFor(result.tenant.slug)}`,
+      /* Keep the credentials on screen once: the password is not stored
+         anywhere readable after this point. */
+      setCreated({
+        name: result.tenant.name,
+        slug: result.tenant.slug,
+        email: submitted.adminEmail,
+        password: submitted.adminPassword,
       })
       load()
     } catch (err: unknown) {
@@ -143,10 +151,12 @@ export default function Tenants() {
   const deleteTenant = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!deleteTarget) return
+    const target = deleteTarget
     setDeleting(true)
     try {
-      await apiDelete(`/platform/tenants/${deleteTarget.id}?confirm=${encodeURIComponent(deleteConfirm.trim())}`)
-      setNotice({ type: 'ok', text: `تم حذف "${deleteTarget.name}" وكل بياناتها نهائياً.` })
+      await apiDelete(`/platform/tenants/${target.id}?confirm=${encodeURIComponent(deleteConfirm.trim())}`)
+      if (created?.slug === target.slug) setCreated(null)
+      setNotice({ type: 'ok', text: `تم حذف "${target.name}" وكل بياناتها نهائياً.` })
       closeDelete()
       load()
     } catch (err: unknown) {
@@ -156,13 +166,13 @@ export default function Tenants() {
     }
   }
 
-  const copyLink = async (slug: string) => {
+  const copyText = async (key: string, text: string) => {
     try {
-      await navigator.clipboard.writeText(loginLinkFor(slug))
-      setCopied(slug)
-      window.setTimeout(() => setCopied(current => (current === slug ? null : current)), 1800)
+      await navigator.clipboard.writeText(text)
+      setCopied(key)
+      window.setTimeout(() => setCopied(current => (current === key ? null : current)), 1800)
     } catch {
-      setNotice({ type: 'err', text: 'تعذّر نسخ الرابط من المتصفح' })
+      setNotice({ type: 'err', text: 'تعذّر النسخ من المتصفح' })
     }
   }
 
@@ -199,6 +209,55 @@ export default function Tenants() {
             ? <CheckCircle size={17} weight="fill" className="flex-shrink-0 mt-0.5" />
             : <WarningCircle size={17} weight="fill" className="flex-shrink-0 mt-0.5" />}
           <span className="break-all">{notice.text}</span>
+        </div>
+      )}
+
+      {created && (
+        <div className="glass border-gradient p-5 animate-fade-up">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <CheckCircle size={20} weight="fill" className="text-emerald-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <h3 className="font-black text-white">تم إنشاء "{created.name}"</h3>
+                <p className="text-xs text-white/40 mt-1">
+                  انسخ بيانات الدخول وسلّمها لمدير الشركة، ثم اطلب منه تغيير كلمة المرور بعد أول دخول.
+                  لن تُعرض كلمة المرور مرة أخرى.
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => setCreated(null)}
+              className="text-white/30 hover:text-white/70 transition-colors"
+              title="إغلاق"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <div className="mt-4 space-y-2">
+            {([
+              { key: 'created-link', label: 'رابط الدخول', value: loginLinkFor(created.slug) },
+              { key: 'created-email', label: 'بريد المدير', value: created.email },
+              { key: 'created-password', label: 'كلمة المرور', value: created.password },
+            ]).map(row => (
+              <div
+                key={row.key}
+                className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.03] border border-white/[0.06] px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold text-white/30 uppercase tracking-wider">{row.label}</p>
+                  <p className="text-sm text-white/80 font-mono break-all" dir="ltr">{row.value}</p>
+                </div>
+                <button
+                  onClick={() => copyText(row.key, row.value)}
+                  className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-white/5 text-white/50 hover:text-white/80 hover:bg-white/10 transition-all flex-shrink-0"
+                >
+                  {copied === row.key ? <Check size={13} weight="bold" /> : <Copy size={13} />}
+                  {copied === row.key ? 'تم النسخ' : 'نسخ'}
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -387,12 +446,12 @@ export default function Tenants() {
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-1.5">
                           <button
-                            onClick={() => copyLink(t.slug)}
+                            onClick={() => copyText(`link:${t.slug}`, loginLinkFor(t.slug))}
                             title="نسخ رابط الدخول"
                             className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-white/5 text-white/50 hover:text-white/80 hover:bg-white/10 transition-all"
                           >
-                            {copied === t.slug ? <Check size={13} weight="bold" /> : <Copy size={13} />}
-                            {copied === t.slug ? 'تم النسخ' : 'نسخ'}
+                            {copied === `link:${t.slug}` ? <Check size={13} weight="bold" /> : <Copy size={13} />}
+                            {copied === `link:${t.slug}` ? 'تم النسخ' : 'نسخ'}
                           </button>
                           <a
                             href={loginLinkFor(t.slug)}
