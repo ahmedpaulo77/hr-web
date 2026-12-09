@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { prisma } from '../db.js'
 import { forbidden } from '../errors.js'
 import { audit } from '../lib/audit.js'
+import { env } from '../env.js'
 
 const companySchema = z.object({
   name: z.string().trim().min(1),
@@ -88,7 +89,7 @@ export async function publicTenantRoutes(app: FastifyInstance) {
   app.get('/tenant', async request => {
     const header = request.headers['x-tenant']
     const slug = String(
-      (request.query as { tenant?: string })?.tenant ?? header ?? process.env.DEFAULT_TENANT_SLUG ?? 'demo',
+      (request.query as { tenant?: string })?.tenant ?? header ?? env.DEFAULT_TENANT_SLUG,
     )
       .trim()
       .toLowerCase()

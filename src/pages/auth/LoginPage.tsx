@@ -25,9 +25,9 @@ export default function LoginPage() {
     setError('')
     setNotice('')
     try {
-      await signIn(email, password)
+      const user = await signIn(email, password)
       await bootstrapSession(true)
-      navigate('/app')
+      navigate(user.role === 'platform_admin' ? '/platform' : '/app')
     } catch (error) {
       setError(
         error instanceof ApiError

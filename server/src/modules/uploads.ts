@@ -100,13 +100,34 @@ export async function uploadRoutes(app: FastifyInstance) {
     const row = attachment ?? document
     if (!row) throw notFound('الملف غير موجود')
 
-    if (
-      document &&
-      !isHr(request.auth.role) &&
-      document.employeeId !== request.auth.employeeId &&
-      !(request.auth.role === 'MANAGER')
-    ) {
-      throw forbidden()
+    if (attachment) {
+      /* Attachments are private to the request they belong to: HR, the
+         request owner, or that employee's direct manager only. */
+      if (attachment.requestId) {
+        const linked = await prisma.request.findFirst({
+          where: { id: attachment.requestId, tenantId: request.auth.tenantId },
+          include: { employee: { select: { managerId: true } } },
+        })
+        if (!linked) throw notFound('الملف غير موجود')
+
+        const allowed =
+          isHr(request.auth.role) ||
+          linked.employeeId === request.auth.employeeId ||
+          (request.auth.role === 'MANAGER' && linked.employee.managerId === request.auth.employeeId)
+        if (!allowed) throw forbidden()
+      } else if (!isHr(request.auth.role)) {
+        /* Not linked to a request yet: only HR may read it. */
+        throw forbidden()
+      }
+    }
+
+    if (document && !isHr(request.auth.role) && document.employeeId !== request.auth.employeeId) {
+      if (request.auth.role !== 'MANAGER') throw forbidden()
+      const employee = await prisma.employee.findFirst({
+        where: { id: document.employeeId, tenantId: request.auth.tenantId },
+        select: { managerId: true },
+      })
+      if (!employee || employee.managerId !== request.auth.employeeId) throw forbidden()
     }
 
     try {
@@ -133,9 +154,7 @@ export async function uploadRoutes(app: FastifyInstance) {
     })
 
     if (attachment) {
-      if (attachment.request && !isHr(request.auth.role)) {
-        throw forbidden()
-      }
+      if (!isHr(request.auth.role)) throw forbidden()
 
       await prisma.attachment.delete({ where: { id: attachment.id } })
       await deleteObject(attachment.storageKey)

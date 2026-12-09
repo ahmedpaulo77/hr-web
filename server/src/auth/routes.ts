@@ -46,7 +46,7 @@ function userDto(user: LoadedUser) {
     userId: user.id,
     name: user.name,
     email: user.email,
-    role: user.role === 'PLATFORM_ADMIN' ? 'admin' : user.role.toLowerCase(),
+    role: user.role.toLowerCase(),
     status: user.status.toLowerCase(),
     department: user.employee?.department?.name ?? undefined,
     position: user.employee?.position?.name ?? undefined,
@@ -132,15 +132,18 @@ export async function authRoutes(app: FastifyInstance) {
 
       const tenant = await resolveLoginTenant(body.email, requestedSlug)
       if (!tenant) throw unauthorized('بيانات الدخول غير صحيحة')
-      if (tenant.status !== 'ACTIVE') {
-        throw new AppError(403, 'TENANT_SUSPENDED', 'حساب الشركة موقوف')
-      }
 
       const user = await prisma.user.findUnique({
         where: { tenantId_email: { tenantId: tenant.id, email: body.email } },
       })
       if (!user || user.status !== 'ACTIVE') {
         throw unauthorized('بيانات الدخول غير صحيحة')
+      }
+
+      /* The platform owner must still be able to sign in and reactivate a
+         suspended company. Regular company accounts are blocked. */
+      if (tenant.status !== 'ACTIVE' && user.role !== 'PLATFORM_ADMIN') {
+        throw new AppError(403, 'TENANT_SUSPENDED', 'حساب الشركة موقوف')
       }
 
       const valid = await verifyPassword(body.password, user.passwordHash)
@@ -176,7 +179,7 @@ export async function authRoutes(app: FastifyInstance) {
     if (!stored || stored.revokedAt || stored.expiresAt < new Date()) {
       throw unauthorized('الجلسة منتهية، يرجى تسجيل الدخول من جديد')
     }
-    if (stored.user.status !== 'ACTIVE' || stored.tenant.status !== 'ACTIVE') {
+    if (stored.user.status !== 'ACTIVE' || (stored.tenant.status !== 'ACTIVE' && stored.user.role !== 'PLATFORM_ADMIN')) {
       throw unauthorized('الحساب غير مفعّل')
     }
 

@@ -13,24 +13,25 @@ interface NavItem {
   path: string
   icon: React.ElementType
 }
-interface SidebarProps { navItems: NavItem[] }
+interface SidebarProps { navItems: NavItem[]; companyLabel?: string }
 
 const roleConfig: Record<string, { grad: string; label: string; badge: string }> = {
   employee: { grad: 'linear-gradient(135deg,#8b5cf6,#7c3aed)',  label: 'موظف',         badge: 'rgba(139,92,246,0.2)'  },
   manager:  { grad: 'linear-gradient(135deg,#f59e0b,#d97706)',  label: 'مدير',          badge: 'rgba(245,158,11,0.2)'  },
   admin:    { grad: 'linear-gradient(135deg,#10b981,#059669)',   label: 'مسؤول النظام', badge: 'rgba(16,185,129,0.2)'  },
+  platform_admin: { grad: 'linear-gradient(135deg,#6366f1,#4338ca)', label: 'مسؤول المنصة', badge: 'rgba(99,102,241,0.2)' },
 }
 const roleLabelColor: Record<string, string> = {
-  employee: '#c4b5fd', manager: '#fcd34d', admin: '#6ee7b7',
+  employee: '#c4b5fd', manager: '#fcd34d', admin: '#6ee7b7', platform_admin: '#a5b4fc',
 }
 
-export default function Sidebar({ navItems }: SidebarProps) {
+export default function Sidebar({ navItems, companyLabel }: SidebarProps) {
   const { user, logout } = useAuthStore()
   const navigate = useNavigate()
   const [collapsed,  setCollapsed]  = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const role = user?.role || 'employee'
-  const rc   = roleConfig[role]
+  const rc   = roleConfig[role] ?? roleConfig.employee
 
   const handleLogout = () => { logout(); navigate('/login') }
 
@@ -51,7 +52,7 @@ export default function Sidebar({ navItems }: SidebarProps) {
             <div>
               <p style={{ fontWeight: 900, fontSize: 13, color: 'var(--ink)', lineHeight: 1 }}>HR Portal</p>
               <p style={{ fontSize: 10, color: 'rgba(var(--fg-rgb),0.35)', marginTop: 2 }}>
-                {user?.companyName || 'الشركة'}
+                {companyLabel ?? user?.companyName ?? 'الشركة'}
               </p>
             </div>
           </div>

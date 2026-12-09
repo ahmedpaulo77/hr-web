@@ -6,7 +6,7 @@ import {
 import { useEmployeesStore } from '@/store/employeesStore'
 import type { NewEmployee } from '@/store/employeesStore'
 import { useOrganizationStore } from '@/store/organizationStore'
-import type { UserRole } from '@/types'
+import type { StaffRole } from '@/types'
 import { formatDate } from '@/lib/format'
 
 const gradients = [
@@ -17,7 +17,7 @@ const gradients = [
   'from-pink-500 to-rose-600',
 ]
 
-const roleLabel: Record<UserRole, string> = {
+const roleLabel: Record<StaffRole, string> = {
   employee: 'موظف',
   manager: 'مدير',
   admin: 'موارد بشرية',
@@ -76,7 +76,7 @@ interface EmployeeForm {
   hireDate: string
   monthlySalary: number
   managerId: string
-  role: UserRole
+  role: StaffRole
   status: 'active' | 'inactive'
 }
 
@@ -198,7 +198,7 @@ function EmployeeEditor({
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="الدور">
-          <select value={form.role} onChange={e => set('role', e.target.value as UserRole)} className="input">
+          <select value={form.role} onChange={e => set('role', e.target.value as StaffRole)} className="input">
             <option value="employee">موظف</option>
             <option value="manager">مدير</option>
             <option value="admin">موارد بشرية</option>

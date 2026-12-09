@@ -14,6 +14,7 @@ import { requestTypeRoutes } from './modules/request-types.js'
 import { requestRoutes } from './modules/requests.js'
 import { hrRoutes } from './modules/hr.js'
 import { uploadRoutes } from './modules/uploads.js'
+import { platformRoutes } from './modules/platform.js'
 
 const allowedOrigins = env.CORS_ORIGIN.split(',')
   .map(origin => origin.trim())
@@ -78,6 +79,7 @@ export async function buildApp() {
   await app.register(requestRoutes, { prefix: '/api/requests' })
   await app.register(hrRoutes, { prefix: '/api/hr' })
   await app.register(uploadRoutes, { prefix: '/api/uploads' })
+  await app.register(platformRoutes, { prefix: '/api/platform' })
 
   return app
 }

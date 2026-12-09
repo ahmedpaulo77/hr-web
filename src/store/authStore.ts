@@ -1,8 +1,10 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { ApiError, apiPost, clearTokens, getRefreshToken, setTokens } from '@/lib/api'
+import type { UserRole } from '@/types'
 
-export type UserRole = 'employee' | 'manager' | 'admin'
+/* One definition of the role union for the whole app. */
+export type { UserRole }
 
 export interface User {
   id: string

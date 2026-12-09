@@ -12,6 +12,7 @@ import AuthLayout from '@/layouts/AuthLayout'
 import EmployeeLayout from '@/layouts/EmployeeLayout'
 import ManagerLayout from '@/layouts/ManagerLayout'
 import AdminLayout from '@/layouts/AdminLayout'
+import PlatformLayout from '@/layouts/PlatformLayout'
 
 // Website (Landing)
 const HomePage = lazy(() => import('@/pages/website/HomePage'))
@@ -41,6 +42,11 @@ const ManagerDashboard = lazy(() => import('@/pages/manager/Dashboard'))
 const PendingApprovals = lazy(() => import('@/pages/manager/PendingApprovals'))
 const TeamRequests = lazy(() => import('@/pages/manager/TeamRequests'))
 const ManagerTeamOperations = lazy(() => import('@/pages/manager/TeamOperations'))
+
+// Platform Admin Pages
+const PlatformDashboard = lazy(() => import('@/pages/platform/Dashboard'))
+const PlatformTenants   = lazy(() => import('@/pages/platform/Tenants'))
+const PlatformSettings  = lazy(() => import('@/pages/platform/Settings'))
 
 // Admin Pages
 const AdminDashboard = lazy(() => import('@/pages/admin/Dashboard'))
@@ -90,6 +96,7 @@ export default function App() {
             path="/app"
             element={
               !user ? <Navigate to="/login" replace /> :
+              user.role === 'platform_admin' ? <Navigate to="/platform" replace /> :
               user.role === 'admin'    ? <Navigate to="/app/admin"    replace /> :
               user.role === 'manager'  ? <Navigate to="/app/manager"  replace /> :
               <Navigate to="/app/employee" replace />
@@ -132,6 +139,13 @@ export default function App() {
             <Route path="/app/admin/employees"       element={<Employees />} />
             <Route path="/app/admin/reports"         element={<Reports />} />
             <Route path="/app/admin/settings"        element={<Settings />} />
+          </Route>
+
+          {/* ═══ PLATFORM ADMIN ═══ */}
+          <Route element={<ProtectedRoute role="platform_admin"><PlatformLayout /></ProtectedRoute>}>
+            <Route path="/platform"           element={<PlatformDashboard />} />
+            <Route path="/platform/tenants"   element={<PlatformTenants />} />
+            <Route path="/platform/settings"  element={<PlatformSettings />} />
           </Route>
 
           <Route path="*" element={<NotFound />} />

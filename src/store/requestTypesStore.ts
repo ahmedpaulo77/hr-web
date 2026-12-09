@@ -175,7 +175,10 @@ export const useAvailableRequestTypes = () => {
   const types = useRequestTypesStore(s => s.types)
   const disabledIds = useRequestTypesStore(s => s.disabledIds)
   const role = useAuthStore(s => s.user?.role ?? 'employee')
+  /* Platform admins never submit company requests; treat them as `admin` so the
+     catalogue still resolves instead of matching nothing. */
+  const staffRole = role === 'platform_admin' ? 'admin' : role
   return types.filter(t =>
-    !disabledIds.includes(t.id) && (!t.roles || t.roles.includes(role)),
+    !disabledIds.includes(t.id) && (!t.roles || t.roles.includes(staffRole)),
   )
 }

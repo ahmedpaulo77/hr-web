@@ -33,7 +33,7 @@ export function registerAuth(app: FastifyInstance) {
     if (!user || user.status !== 'ACTIVE') {
       throw unauthorized('الحساب غير مفعّل')
     }
-    if (user.tenant.status !== 'ACTIVE') {
+    if (user.tenant.status !== 'ACTIVE' && user.role !== 'PLATFORM_ADMIN') {
       throw new AppError(403, 'TENANT_SUSPENDED', 'حساب الشركة موقوف')
     }
 

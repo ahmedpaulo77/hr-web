@@ -171,6 +171,7 @@ cd server
 npm run typecheck
 node scripts/smoke.mjs    # يتطلب تشغيل الخادم
 node scripts/crud.mjs     # اختبار إضافة/تعديل/حذف الموظفين وأنواع الطلبات
+node --env-file=.env scripts/platform-check.mjs   # لوحة المنصة: إنشاء/إيقاف/حذف شركة وعزل البيانات
 ```
 
 ## قبل التسويق — قائمة إلزامية

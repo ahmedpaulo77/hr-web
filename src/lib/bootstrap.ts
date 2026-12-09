@@ -39,6 +39,10 @@ export async function bootstrapSession(force = false) {
   try {
     const data = await apiGet<{ user: User }>('/auth/me')
     useAuthStore.getState().setUser(data.user)
+
+    /* The platform area reads its own endpoints; company collections would
+       only load the demo tenant the owner account happens to belong to. */
+    if (data.user.role === 'platform_admin') return
   } catch (error) {
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
       const currentUserId = useAuthStore.getState().user?.id

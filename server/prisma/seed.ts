@@ -3,7 +3,7 @@ import { prisma } from '../src/db.js'
 import { hashPassword } from '../src/auth/password.js'
 import { seedEmployees } from './data/employees.js'
 import { buildSeedRequests } from './data/seedRequests.js'
-import { requestTypes as seedRequestTypes } from './data/requestTypes.js'
+import { requestTypes as seedRequestTypes } from '../src/data/requestTypes.js'
 
 /* ─────────────────────────────────────────────
    Demo seed

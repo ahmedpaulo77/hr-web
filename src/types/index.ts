@@ -4,7 +4,9 @@
    expected to return. Keep them framework-free.
 ════════════════════════════════════════ */
 
-export type UserRole = 'employee' | 'manager' | 'admin'
+export type UserRole = 'employee' | 'manager' | 'admin' | 'platform_admin'
+/** Roles that belong to a company. `platform_admin` is outside any tenant. */
+export type StaffRole = Extract<UserRole, 'employee' | 'manager' | 'admin'>
 export type ApprovalRole = Extract<UserRole, 'manager' | 'admin'>
 
 export type RequestStatus =
@@ -44,7 +46,7 @@ export interface Employee {
   hireDate: string // ISO
   monthlySalary?: number
   managerId: string | null
-  role: UserRole
+  role: StaffRole
   status: 'active' | 'inactive'
   dependents: Dependent[]
 }

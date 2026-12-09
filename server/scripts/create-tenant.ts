@@ -2,7 +2,7 @@ import 'dotenv/config'
 import { randomBytes } from 'node:crypto'
 import { prisma } from '../src/db.js'
 import { hashPassword } from '../src/auth/password.js'
-import { requestTypes } from '../prisma/data/requestTypes.js'
+import { provisionTenant, TENANT_SLUG_PATTERN } from '../src/lib/provision-tenant.js'
 
 /* ─────────────────────────────────────────────
    Create a new tenant (company) with its first
@@ -29,8 +29,8 @@ function arg(name: string) {
   return value && !value.startsWith('--') ? value : undefined
 }
 
-const list = (value: string | undefined, fallback: string[]) =>
-  [...new Set((value ?? fallback.join(',')).split(',').map(item => item.trim()).filter(Boolean))]
+const list = (value: string | undefined) =>
+  (value ?? '').split(',').map(item => item.trim()).filter(Boolean)
 
 const name = arg('name')
 const rawSlug = arg('slug')
@@ -45,7 +45,7 @@ if (!name || !rawSlug || !email || !adminName) {
 }
 
 const slug = rawSlug.trim().toLowerCase()
-if (!/^[a-z0-9][a-z0-9-]{1,31}$/.test(slug)) {
+if (!TENANT_SLUG_PATTERN.test(slug)) {
   console.error('Slug must be 2-32 characters: lowercase letters, numbers and dashes only.')
   process.exit(1)
 }
@@ -54,105 +54,41 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
   process.exit(1)
 }
 
-const departments = list(arg('departments'), [
-  'الموارد البشرية',
-  'المالية',
-  'تقنية المعلومات',
-  'المبيعات',
-  'العمليات',
-])
-const positions = list(arg('positions'), [
-  'مدير',
-  'أخصائي',
-  'محاسب',
-  'مطور برمجيات',
-  'مندوب مبيعات',
-])
+const password = providedPassword ?? randomBytes(9).toString('base64url')
+if (password.length < 8) {
+  console.error('Password must be at least 8 characters.')
+  process.exit(1)
+}
 
 async function main() {
-  const existingTenant = await prisma.tenant.findUnique({ where: { slug } })
-  if (existingTenant) {
-    console.error(`Tenant slug "${slug}" is already used by "${existingTenant.name}".`)
-    process.exit(1)
-  }
-
-  const existingEmail = await prisma.user.findFirst({ where: { email }, select: { tenant: { select: { slug: true } } } })
-  if (existingEmail) {
-    console.error(`Email "${email}" is already used by tenant "${existingEmail.tenant.slug}". Use a different address.`)
-    process.exit(1)
-  }
-
-  const password = providedPassword ?? randomBytes(9).toString('base64url')
-  if (password.length < 8) {
-    console.error('Password must be at least 8 characters.')
-    process.exit(1)
-  }
-
-  const tenant = await prisma.tenant.create({
-    data: {
-      slug,
+  const adminPasswordHash = await hashPassword(password)
+  const result = await prisma.$transaction(
+    tx => provisionTenant(tx, {
       name,
-      companyEmail: email,
-      notificationSettings: [true, true, false],
-    },
-  })
-
-  for (const department of departments) {
-    await prisma.department.create({ data: { tenantId: tenant.id, name: department } })
-  }
-  for (const position of positions) {
-    await prisma.position.create({ data: { tenantId: tenant.id, name: position } })
-  }
-
-  for (const [index, type] of requestTypes.entries()) {
-    await prisma.requestType.create({
-      data: {
-        tenantId: tenant.id,
-        key: type.id,
-        title: type.title,
-        description: type.description,
-        color: type.color,
-        category: type.category,
-        fields: type.fields as unknown as object,
-        attachments: type.attachments ? (type.attachments as unknown as object) : undefined,
-        approvalFlow: type.approvalFlow ?? ['manager'],
-        roles: type.roles ?? ['employee', 'manager', 'admin'],
-        enabled: true,
-        sortOrder: index,
-      },
-    })
-  }
-
-  await prisma.requestCounter.create({
-    data: { tenantId: tenant.id, year: new Date().getFullYear(), value: 0 },
-  })
-
-  await prisma.user.create({
-    data: {
-      tenantId: tenant.id,
-      email,
-      name: adminName,
-      passwordHash: await hashPassword(password),
-      role: 'ADMIN',
-      status: 'ACTIVE',
-    },
-  })
+      slug,
+      adminName,
+      adminEmail: email,
+      adminPasswordHash,
+      departments: list(arg('departments')),
+      positions: list(arg('positions')),
+    }),
+    { timeout: 30_000 },
+  )
 
   console.log('')
   console.log('Tenant created')
-  console.log('  · company   :', name)
-  console.log('  · slug      :', slug)
-  console.log('  · requests  :', requestTypes.length, 'types')
-  console.log('  · HR admin  :', email)
+  console.log('  · company   :', result.tenant.name)
+  console.log('  · slug      :', result.tenant.slug)
+  console.log('  · HR admin  :', result.admin.email)
   console.log('  · password  :', password)
   console.log('')
-  console.log('Login link example: /?tenant=' + slug + '#/login')
+  console.log('Login link example: /?tenant=' + result.tenant.slug + '#/login')
   console.log('Change the password after the first login.')
 }
 
 main()
   .catch(error => {
-    console.error(error)
+    console.error(error instanceof Error ? error.message : error)
     process.exitCode = 1
   })
   .finally(async () => {

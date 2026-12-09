@@ -1,4 +1,4 @@
-import type { ApprovalRole } from './types.js'
+export type ApprovalRole = 'manager' | 'admin'
 
 export type FieldType =
   | 'text'

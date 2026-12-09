@@ -8,14 +8,20 @@ import { currentApprovalRole, isAssignedApprover } from '@/lib/approvals'
 import { requestsForEmployee, requestsForManager } from '@/lib/requests'
 import { formatDate } from '@/lib/format'
 import ThemeToggle from '@/components/ui/ThemeToggle'
+import type { UserRole } from '@/types'
 
-interface TopBarProps { title: string; subtitle?: string }
+interface TopBarProps { title: string; subtitle?: string; simple?: boolean }
 
 interface NotificationItem { id: string; text: string; time: string; unread: boolean; to: string }
 
-const roleLabels = { employee: 'موظف', manager: 'مدير مباشر', admin: 'موارد بشرية' } as const
+const roleLabels: Record<UserRole, string> = {
+  employee: 'موظف',
+  manager: 'مدير مباشر',
+  admin: 'موارد بشرية',
+  platform_admin: 'مسؤول المنصة',
+}
 
-export default function TopBar({ title, subtitle }: TopBarProps) {
+export default function TopBar({ title, subtitle, simple = false }: TopBarProps) {
   const { user, logout } = useAuthStore()
   const employees = useEmployeesStore(state => state.employees)
   const requests = useRequestsStore(state => state.requests)
@@ -29,12 +35,12 @@ export default function TopBar({ title, subtitle }: TopBarProps) {
   const [query, setQuery] = useState('')
 
   const role = user?.role ?? 'employee'
-  const basePath = `/app/${role}`
+  const basePath = role === 'platform_admin' ? '/platform' : `/app/${role}`
 
   /* Search only what this role is allowed to open — employees and managers must not
      see other people's requests (their details pages are guarded anyway). */
   const scopedRequests = useMemo(() => {
-    if (role === 'admin') return requests
+    if (role === 'admin' || role === 'platform_admin') return requests
     if (role === 'manager') return requestsForManager(requests, user?.id)
     return requestsForEmployee(requests, user?.id)
   }, [requests, role, user?.id])
@@ -96,7 +102,7 @@ export default function TopBar({ title, subtitle }: TopBarProps) {
         to: `${basePath}/requests/${request.id}`,
       }))
 
-    const matchedEmployees = role === 'admin'
+    const matchedEmployees = role === 'admin' || role === 'platform_admin'
       ? employees
           .filter(employee =>
             employee.name.toLowerCase().includes(term) ||
@@ -180,6 +186,7 @@ export default function TopBar({ title, subtitle }: TopBarProps) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
 
         {/* Search */}
+        {!simple && (
         <div ref={searchRef} style={{ position: 'relative' }}>
           <div style={{
             display: 'flex', alignItems: 'center', gap: 8,
@@ -245,11 +252,13 @@ export default function TopBar({ title, subtitle }: TopBarProps) {
             </div>
           )}
         </div>
+        )}
 
         {/* Theme toggle */}
         <ThemeToggle />
 
         {/* Notifications */}
+        {!simple && (
         <div ref={notifRef} style={{ position: 'relative' }}>
           <button
             onClick={() => { setMenuOpen(false); setNotifOpen(open => !open) }}
@@ -345,6 +354,7 @@ export default function TopBar({ title, subtitle }: TopBarProps) {
             </div>
           )}
         </div>
+        )}
 
         {/* Avatar */}
         <div ref={avatarRef} style={{ position: 'relative' }}>

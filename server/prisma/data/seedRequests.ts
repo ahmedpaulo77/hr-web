@@ -1,6 +1,6 @@
 import type { RequestRecord, RequestStatus, TimelineEvent } from './types.js'
 import { getEmployeeByEmail } from './employees.js'
-import { getRequestType } from './requestTypes.js'
+import { getRequestType } from '../../src/data/requestTypes.js'
 
 /* Seed data so the demo never starts empty.
    Replaced by the backend list endpoint later. */
