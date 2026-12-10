@@ -145,13 +145,28 @@ npm run tenant:create -- \
 
 ### الواجهة على Cloudflare Pages
 
-1. اربط المستودع، واضبط:
-   - **Build Command:** `npm ci && npm run build`
-   - **Build Output Directory:** `dist`
-2. أضف متغير بيئة:
-   ```
-   VITE_API_BASE_URL=https://your-api.onrender.com/api
-   ```
+المشروع الحالي `hr-web` على Cloudflare Pages من نوع **Direct Upload** (غير موصول بـGit)،
+لذلك النشر يتم بأحد طريقين:
+
+**أ. نشر يدوي بأمر واحد** (يبني ثم يرفع):
+```bash
+npm run deploy
+```
+- رابط الـAPI للإنتاج محفوظ في `.env.production` (وهو ملف عام وليس سراً).
+- يرفع على مشروع `hr-web` وفرع `main` مباشرة.
+
+**ب. نشر تلقائي عند كل push** (موصى به):
+1. أنشئ API Token من Cloudflare: My Profile ← API Tokens ← Create Token ←
+   قالب **Edit Cloudflare Workers** أو صلاحية **Cloudflare Pages: Edit**.
+   - Account ID: `624b35ca8dac20614248a82664f8c927`
+2. في GitHub ← Settings ← Secrets and variables ← Actions، أضف:
+   - `CLOUDFLARE_API_TOKEN`
+   - `CLOUDFLARE_ACCOUNT_ID`
+3. بعدها أي push على `main` يشغّل `.github/workflows/deploy-pages.yml` وينشر تلقائياً.
+
+> ملاحظة: مشروع **Worker** منفصل بنفس الاسم `hr-web` لا يخدم موقع `pages.dev`؛
+> يمكن حذفه لتجنّب اللبس، أو استخدامه لاحقاً عند الانتقال إلى Workers.
+
 3. أضف نطاق Cloudflare إلى `CORS_ORIGIN` في الخادم.
 
 ### التخزين
