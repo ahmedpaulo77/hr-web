@@ -17,6 +17,7 @@ export interface User {
   position?: string
   employeeId?: string
   status?: string
+  mustChangePassword?: boolean
   companyName?: string
   companyId?: string
   companyLogo?: string

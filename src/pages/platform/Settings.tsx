@@ -3,7 +3,7 @@ import {
   LockKey, Pulse, ArrowClockwise, CheckCircle, WarningCircle,
   SpinnerGap, UserCircle, Plugs,
 } from '@phosphor-icons/react'
-import { apiGet, apiPost, API_BASE } from '@/lib/api'
+import { apiGet, apiPost, API_BASE, getRefreshToken } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 
 interface Health {
@@ -77,7 +77,11 @@ export default function PlatformSettings() {
 
     setSaving(true)
     try {
-      await apiPost('/auth/change-password', { currentPassword, newPassword })
+      await apiPost('/auth/change-password', {
+        currentPassword,
+        newPassword,
+        refreshToken: getRefreshToken() ?? undefined,
+      })
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')

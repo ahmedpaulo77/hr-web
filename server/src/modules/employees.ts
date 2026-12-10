@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../db.js'
@@ -201,6 +202,9 @@ export async function employeeRoutes(app: FastifyInstance) {
         passwordHash,
         role: employee.role,
         status: employee.status,
+        /* The password is chosen by HR, so the employee must replace it with
+           their own before using the account. */
+        mustChangePassword: true,
       },
     })
 
@@ -323,6 +327,41 @@ export async function employeeRoutes(app: FastifyInstance) {
     return { employee: toEmployeeDto(employee) }
   })
 
+  app.post('/:id/reset-password', async request => {
+    if (!isHr(request)) throw forbidden()
+    const { id } = z.object({ id: z.string() }).parse(request.params)
+    if (id === request.auth.employeeId) {
+      throw badRequest('استخدم صفحة تغيير كلمة المرور لتغيير كلمة مرورك')
+    }
+
+    const employee = await findEmployee(request, id)
+    const user = await prisma.user.findFirst({
+      where: { employeeId: id, tenantId: request.auth.tenantId },
+      select: { id: true },
+    })
+    if (!user) throw notFound('لا يوجد حساب دخول لهذا الموظف')
+
+    const password = generateTemporaryPassword()
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash: await hashPassword(password),
+        mustChangePassword: true,
+      },
+    })
+    /* Any session using the old password must stop working. */
+    await prisma.refreshToken.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    })
+
+    await audit(request, 'employee.reset_password', 'Employee', id, {
+      by: request.auth.userId,
+      email: employee.email,
+    })
+    return { temporaryPassword: password }
+  })
+
   app.delete('/:id', async request => {
     if (!isHr(request)) throw forbidden()
     const { id } = z.object({ id: z.string() }).parse(request.params)
@@ -334,6 +373,166 @@ export async function employeeRoutes(app: FastifyInstance) {
     await prisma.employee.delete({ where: { id } })
     await audit(request, 'employee.delete', 'Employee', id, { email: employee.email })
     return { ok: true }
+  })
+
+  /* ── Bulk import ── */
+  app.post('/import', async request => {
+    if (!isHr(request)) throw forbidden()
+    const tenantId = request.auth.tenantId
+
+    const rowSchema = z.object({
+      name:           z.string().trim().min(2),
+      email:          z.string().trim().toLowerCase().email(),
+      employeeNumber: z.string().trim().min(1),
+      department:     z.string().trim().min(1),
+      position:       z.string().trim().min(1),
+      location:       z.string().trim().default(''),
+      nationality:    z.string().trim().default(''),
+      hireDate:       dateSchema.optional(),
+      monthlySalary:  z.coerce.number().min(0).optional(),
+      role:           z.enum(['employee', 'manager', 'admin']).default('employee'),
+    })
+
+    const bodySchema = z.object({
+      rows: z.array(rowSchema).min(1).max(500),
+    })
+
+    const { rows } = bodySchema.parse(request.body ?? {})
+
+    /* Validate no internal duplicates in the submitted batch */
+    const batchEmails = rows.map(r => r.email)
+    const batchNums   = rows.map(r => r.employeeNumber)
+    const uniqEmails  = new Set(batchEmails)
+    const uniqNums    = new Set(batchNums)
+    if (uniqEmails.size !== batchEmails.length) throw badRequest('يوجد بريد إلكتروني مكرر داخل الملف المستورد')
+    if (uniqNums.size  !== batchNums.length)    throw badRequest('يوجد رقم وظيفي مكرر داخل الملف المستورد')
+
+    /* Check against existing DB records */
+    const existing = await prisma.employee.findMany({
+      where: {
+        tenantId,
+        OR: [
+          { email:          { in: batchEmails } },
+          { employeeNumber: { in: batchNums   } },
+        ],
+      },
+      select: { email: true, employeeNumber: true },
+    })
+    if (existing.length) {
+      const conflicts = existing.map(e => `${e.email} (${e.employeeNumber})`).join('، ')
+      throw badRequest(`البريد أو الرقم الوظيفي مستخدم بالفعل: ${conflicts}`)
+    }
+
+    /* Resolve departments/positions in bulk instead of one query per row. */
+    const departmentNames = [...new Set(rows.map(row => row.department))]
+    const positionNames = [...new Set(rows.map(row => row.position))]
+    const [existingDepartments, existingPositions] = await Promise.all([
+      prisma.department.findMany({
+        where: { tenantId, name: { in: departmentNames } },
+        select: { id: true, name: true },
+      }),
+      prisma.position.findMany({
+        where: { tenantId, name: { in: positionNames } },
+        select: { id: true, name: true },
+      }),
+    ])
+
+    const departmentIds = new Map(existingDepartments.map(row => [row.name, row.id]))
+    const positionIds = new Map(existingPositions.map(row => [row.name, row.id]))
+
+    const newDepartments = departmentNames
+      .filter(name => !departmentIds.has(name))
+      .map(name => ({ id: randomUUID(), tenantId, name }))
+    const newPositions = positionNames
+      .filter(name => !positionIds.has(name))
+      .map(name => ({ id: randomUUID(), tenantId, name }))
+    newDepartments.forEach(row => departmentIds.set(row.name, row.id))
+    newPositions.forEach(row => positionIds.set(row.name, row.id))
+
+    /* Hash passwords in small parallel batches: scrypt is CPU-heavy, and doing
+       500 at once would block the event loop. */
+    const prepared: {
+      id: string
+      row: (typeof rows)[number]
+      password: string
+      passwordHash: string
+    }[] = []
+    for (let index = 0; index < rows.length; index += 20) {
+      const chunk = rows.slice(index, index + 20)
+      const hashed = await Promise.all(
+        chunk.map(async row => {
+          const password = generateTemporaryPassword()
+          return {
+            id: randomUUID(),
+            row,
+            password,
+            passwordHash: await hashPassword(password),
+          }
+        }),
+      )
+      prepared.push(...hashed)
+    }
+
+    await prisma.$transaction(
+      async tx => {
+        if (newDepartments.length) {
+          await tx.department.createMany({ data: newDepartments })
+        }
+        if (newPositions.length) {
+          await tx.position.createMany({ data: newPositions })
+        }
+
+        await tx.employee.createMany({
+          data: prepared.map(({ id, row }) => ({
+            id,
+            tenantId,
+            name: row.name,
+            email: row.email,
+            employeeNumber: row.employeeNumber,
+            departmentId: departmentIds.get(row.department) ?? null,
+            positionId: positionIds.get(row.position) ?? null,
+            location: row.location,
+            nationality: row.nationality,
+            hireDate: row.hireDate ? date(row.hireDate) : null,
+            monthlySalary: row.monthlySalary ?? null,
+            role: row.role.toUpperCase() as 'EMPLOYEE' | 'MANAGER' | 'ADMIN',
+            status: 'ACTIVE',
+          })),
+        })
+
+        await tx.user.createMany({
+          data: prepared.map(({ id, row, passwordHash }) => ({
+            tenantId,
+            employeeId: id,
+            email: row.email,
+            name: row.name,
+            passwordHash,
+            role: row.role.toUpperCase() as 'EMPLOYEE' | 'MANAGER' | 'ADMIN',
+            status: 'ACTIVE',
+            mustChangePassword: true,
+          })),
+        })
+
+        await tx.leaveBalance.createMany({
+          data: prepared.map(({ id }) => ({ tenantId, employeeId: id })),
+        })
+      },
+      { timeout: 30_000 },
+    )
+
+    const created = prepared.map(({ row, password }) => ({
+      name: row.name,
+      email: row.email,
+      employeeNumber: row.employeeNumber,
+      temporaryPassword: password,
+    }))
+
+    await audit(request, 'employee.bulk_import', 'Employee', null, {
+      by: request.auth.userId,
+      count: created.length,
+    })
+
+    return { ok: true, count: created.length, credentials: created }
   })
 
   /* ── Dependents ── */

@@ -106,6 +106,8 @@ model User {
   status       UserStatus @default(ACTIVE)
   employeeId   String?    @unique
   employee     Employee?  @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  /** Set when HR creates/resets the account: force a password change first. */
+  mustChangePassword Boolean @default(false)
   lastLoginAt  DateTime?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt

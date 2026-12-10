@@ -23,10 +23,16 @@ const req = async (path, options = {}) => {
 
 const login = async (email, password, tenant) => {
   token = null
-  const res = await req('/auth/login', {
-    method: 'POST',
-    body: { email, password, ...(tenant ? { tenant } : {}) },
-  })
+  let res
+  /* Neon may cold-start and time out the first query; retry transient 5xx. */
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    res = await req('/auth/login', {
+      method: 'POST',
+      body: { email, password, ...(tenant ? { tenant } : {}) },
+    })
+    if (res.status < 500) break
+    await new Promise(resolve => setTimeout(resolve, 1500))
+  }
   if (res.status === 200) token = res.data.token
   return res
 }

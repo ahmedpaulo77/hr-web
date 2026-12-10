@@ -22,7 +22,8 @@ const AboutPage = lazy(() => import('@/pages/website/AboutPage'))
 const ContactPage = lazy(() => import('@/pages/website/ContactPage'))
 
 // Auth
-const LoginPage = lazy(() => import('@/pages/auth/LoginPage'))
+const LoginPage       = lazy(() => import('@/pages/auth/LoginPage'))
+const ForceChangePage = lazy(() => import('@/pages/auth/ForceChangePage'))
 
 // Shared
 const RequestDetails = lazy(() => import('@/pages/shared/RequestDetails'))
@@ -60,6 +61,7 @@ const OrganizationCatalog = lazy(() => import('@/pages/admin/OrganizationCatalog
 function ProtectedRoute({ children, role }: { children: React.ReactNode; role?: string }) {
   const { user } = useAuthStore()
   if (!user) return <Navigate to="/login" replace />
+  if (user.mustChangePassword) return <Navigate to="/change-password" replace />
   if (role && user.role !== role) return <Navigate to="/" replace />
   return <>{children}</>
 }
@@ -77,6 +79,14 @@ export default function App() {
       <BrandTheme />
       <Suspense fallback={<PageLoader />}>
         <Routes>
+          {/* ═══ FORCE CHANGE PASSWORD (before any other protected route) ═══ */}
+          <Route
+            path="/change-password"
+            element={
+              !user ? <Navigate to="/login" replace /> : <ForceChangePage />
+            }
+          />
+
           {/* ═══ PUBLIC WEBSITE ═══ */}
           <Route element={<LandingLayout />}>
             <Route path="/" element={<HomePage />} />
@@ -96,6 +106,7 @@ export default function App() {
             path="/app"
             element={
               !user ? <Navigate to="/login" replace /> :
+              user.mustChangePassword ? <Navigate to="/change-password" replace /> :
               user.role === 'platform_admin' ? <Navigate to="/platform" replace /> :
               user.role === 'admin'    ? <Navigate to="/app/admin"    replace /> :
               user.role === 'manager'  ? <Navigate to="/app/manager"  replace /> :

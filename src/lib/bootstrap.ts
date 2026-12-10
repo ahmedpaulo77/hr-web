@@ -43,6 +43,10 @@ export async function bootstrapSession(force = false) {
     /* The platform area reads its own endpoints; company collections would
        only load the demo tenant the owner account happens to belong to. */
     if (data.user.role === 'platform_admin') return
+
+    /* A forced password change blocks every company endpoint, so there is
+       nothing to hydrate until the user picks a new password. */
+    if (data.user.mustChangePassword) return
   } catch (error) {
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
       const currentUserId = useAuthStore.getState().user?.id

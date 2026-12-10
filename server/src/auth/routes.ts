@@ -23,6 +23,8 @@ const refreshSchema = z.object({
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1),
   newPassword: z.string().min(8, 'كلمة المرور يجب أن تكون 8 أحرف على الأقل'),
+  /* Sent by the UI so the session that changed the password stays signed in. */
+  refreshToken: z.string().min(10).optional(),
 })
 
 async function loadUserContext(userId: string) {
@@ -48,6 +50,7 @@ function userDto(user: LoadedUser) {
     email: user.email,
     role: user.role.toLowerCase(),
     status: user.status.toLowerCase(),
+    mustChangePassword: user.mustChangePassword,
     department: user.employee?.department?.name ?? undefined,
     position: user.employee?.position?.name ?? undefined,
     employeeId: user.employeeId ?? undefined,
@@ -221,10 +224,18 @@ export async function authRoutes(app: FastifyInstance) {
 
     await prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash: await hashPassword(body.newPassword) },
+      data: {
+        passwordHash: await hashPassword(body.newPassword),
+        mustChangePassword: false,
+      },
     })
     await prisma.refreshToken.updateMany({
-      where: { userId: user.id, revokedAt: null },
+      where: {
+        userId: user.id,
+        revokedAt: null,
+        /* Keep the caller's own session, revoke every other device. */
+        ...(body.refreshToken ? { tokenHash: { not: sha256(body.refreshToken) } } : {}),
+      },
       data: { revokedAt: new Date() },
     })
     await audit(request, 'auth.change_password', 'User', user.id)

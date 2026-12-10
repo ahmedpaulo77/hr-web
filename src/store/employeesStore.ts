@@ -22,12 +22,34 @@ export type NewEmployee = Omit<Employee, 'id' | 'dependents'> & {
 
 const clean = (value?: string | null) => value?.trim() ?? ''
 
+export interface ImportRow {
+  name: string
+  email: string
+  employeeNumber: string
+  department: string
+  position: string
+  location?: string
+  nationality?: string
+  hireDate?: string
+  monthlySalary?: number
+  role?: 'employee' | 'manager' | 'admin'
+}
+
+export interface ImportCredential {
+  name: string
+  email: string
+  employeeNumber: string
+  temporaryPassword: string
+}
+
 interface EmployeesState {
   employees: Employee[]
   loading: boolean
   error: string | null
   fetchEmployees: () => Promise<void>
-  addEmployee: (input: NewEmployee) => Promise<Employee | null>
+  addEmployee: (input: NewEmployee) => Promise<{ employee: Employee; temporaryPassword?: string } | null>
+  importEmployees: (rows: ImportRow[]) => Promise<{ count: number; credentials: ImportCredential[] } | null>
+  resetPassword: (id: string) => Promise<string | null>
   updateEmployee: (id: string, patch: Partial<Employee>) => Promise<void>
   removeEmployee: (id: string) => Promise<void>
   toggleStatus: (id: string) => Promise<void>
@@ -83,7 +105,33 @@ export const useEmployeesStore = create<EmployeesState>()(
               },
             )
             await get().fetchEmployees()
-            return data.employee
+            return { employee: data.employee, temporaryPassword: data.temporaryPassword }
+          } catch (error) {
+            set({ error: (error as Error).message })
+            return null
+          }
+        },
+
+        importEmployees: async rows => {
+          try {
+            const data = await apiPost<{ ok: boolean; count: number; credentials: ImportCredential[] }>(
+              '/employees/import',
+              { rows },
+            )
+            await get().fetchEmployees()
+            return { count: data.count, credentials: data.credentials }
+          } catch (error) {
+            set({ error: (error as Error).message })
+            return null
+          }
+        },
+
+        resetPassword: async id => {
+          try {
+            const data = await apiPost<{ temporaryPassword: string }>(
+              `/employees/${id}/reset-password`,
+            )
+            return data.temporaryPassword
           } catch (error) {
             set({ error: (error as Error).message })
             return null

@@ -1,4 +1,4 @@
-import { Bell, MagnifyingGlass, CaretDown, User, SignOut } from '@phosphor-icons/react'
+import { Bell, MagnifyingGlass, CaretDown, User, SignOut, LockKey } from '@phosphor-icons/react'
 import { useAuthStore } from '@/store/authStore'
 import { useEmployeesStore } from '@/store/employeesStore'
 import { useRequestsStore } from '@/store/requestsStore'
@@ -427,6 +427,20 @@ export default function TopBar({ title, subtitle, simple = false }: TopBarProps)
                   <User size={15} weight="regular" /> الملف الشخصي
                 </button>
               )}
+
+              <button
+                onClick={() => goTo('/change-password')}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 8,
+                  width: '100%', padding: '11px 16px', border: 'none',
+                  background: 'transparent', cursor: 'pointer',
+                  fontSize: 12, fontWeight: 700, textAlign: 'right',
+                  color: 'rgba(var(--fg-rgb),0.7)', fontFamily: 'Cairo, sans-serif',
+                  borderBottom: '1px solid rgba(var(--ov-rgb),0.05)',
+                }}
+              >
+                <LockKey size={15} weight="regular" /> تغيير كلمة المرور
+              </button>
 
               <button
                 onClick={() => { closeOverlays(); logout(); navigate('/login') }}

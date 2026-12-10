@@ -26,6 +26,7 @@ export function registerAuth(app: FastifyInstance) {
         role: true,
         status: true,
         employeeId: true,
+        mustChangePassword: true,
         tenant: { select: { status: true } },
       },
     })
@@ -35,6 +36,22 @@ export function registerAuth(app: FastifyInstance) {
     }
     if (user.tenant.status !== 'ACTIVE' && user.role !== 'PLATFORM_ADMIN') {
       throw new AppError(403, 'TENANT_SUSPENDED', 'حساب الشركة موقوف')
+    }
+
+    /* A temporary password only unlocks the change-password screen. Without
+       this, an account created by HR could be used before the owner picks
+       their own password. */
+    if (user.mustChangePassword) {
+      const path = (request.raw.url ?? '').split('?')[0]
+      const allowed = new Set([
+        '/api/auth/me',
+        '/api/auth/change-password',
+        '/api/auth/logout',
+        '/api/auth/refresh',
+      ])
+      if (!allowed.has(path)) {
+        throw new AppError(403, 'PASSWORD_CHANGE_REQUIRED', 'يجب تغيير كلمة المرور المؤقتة أولاً')
+      }
     }
 
     const auth: AuthContext = {
